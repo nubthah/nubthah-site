@@ -1168,6 +1168,100 @@ h2 .g{background:none;-webkit-background-clip:initial;background-clip:initial;co
 .pv-cover{height:110px;background:var(--wave);position:relative}
 .pv-cover::after{content:"";position:absolute;inset:auto 0 -1px 0;height:34px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 90' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' d='M0 40 C 300 100, 520 0, 800 40 S 1220 90, 1440 14 L1440 90 L0 90 Z'/%3E%3C/svg%3E") center/100% 100% no-repeat}
 .pv-cover::before{content:"";position:absolute;width:56px;height:52px;left:18px;top:16px;background:var(--leaf);opacity:.9;border-radius:58% 42% 55% 45%/50% 60% 40% 50%}
+/* ===== business cards ===== */
+.builder.cardm .toolbar{display:none}
+.face{font-family:var(--cf,var(--fb))}
+.face .brand{font-size:12px;opacity:.65;letter-spacing:2px;font-weight:600}
+.face .tg{font-size:13px;opacity:.7;margin-top:4px}
+.flip.al-c .face.f{text-align:center}.flip.al-c .face.f .brow{flex-direction:column;align-items:center!important;gap:8px}
+.flip.noqr .face.b .qr,.flip.noqr .face.b .qr+small{display:none}
+.face::before,.face::after{pointer-events:none}
+@keyframes cmorph{50%{border-radius:42% 58% 40% 60%/58% 42% 58% 42%;transform:translate(8px,-10px) rotate(10deg)}}
+/* wave */
+.c-wave .face{background:var(--ac);color:#fff}
+.c-wave .face.f::before{content:"";position:absolute;width:190px;height:175px;left:-60px;bottom:-70px;background:#C9F06B;border-radius:58% 42% 55% 45%/50% 60% 40% 50%;animation:cmorph 9s ease-in-out infinite}
+.c-wave .face.f::after{content:"";position:absolute;inset:auto 0 0 0;height:70px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 520 70' preserveAspectRatio='none'%3E%3Cpath fill='%23ffffff' fill-opacity='.14' d='M0 30 C 110 70, 200 0, 300 28 S 450 66, 520 14 L520 70 L0 70 Z'/%3E%3C/svg%3E") center/100% 100%}
+.c-wave .face.b{background:#fff;color:#1B1530}
+.c-wave .face.b::before{content:"";position:absolute;width:150px;height:140px;right:-50px;top:-60px;background:var(--ac);opacity:.9;border-radius:58% 42% 55% 45%/50% 60% 40% 50%}
+/* blob */
+.c-blob .face{background:#fff;color:#1B1530}
+.c-blob .face.f::before{content:"";position:absolute;width:320px;height:300px;left:-150px;top:-120px;background:var(--ac);border-radius:58% 42% 55% 45%/50% 60% 40% 50%;animation:cmorph 11s ease-in-out infinite}
+.c-blob .face.f::after{content:"";position:absolute;width:110px;height:100px;left:120px;bottom:-40px;background:#C9F06B;border-radius:50% 50% 38% 62%/60% 40% 60% 40%;animation:cmorph 8s ease-in-out infinite reverse}
+.c-blob .face .mono{color:var(--ac)}
+.c-blob .face.b::before{content:"";position:absolute;width:200px;height:190px;right:-90px;bottom:-90px;background:var(--ac);opacity:.14;border-radius:58% 42% 55% 45%/50% 60% 40% 50%}
+/* pastel */
+.c-pastel .face{background:color-mix(in srgb,var(--ac) 14%,#fff);color:#1B1530}
+.c-pastel .face .mono{background-color:var(--ac);color:#fff;border:0;border-radius:50%}
+.c-pastel .face .nm{color:color-mix(in srgb,var(--ac) 75%,#000)}
+.c-pastel .face.b{background:#fff}.c-pastel .face ul li em{background:color-mix(in srgb,var(--ac) 16%,#fff);color:var(--ac)}
+/* minimal */
+.c-minimal .face{background:#fff;color:#16141c;border:1px solid #ece9f2}
+.c-minimal .face.f .nmb{border-inline-start:4px solid var(--ac);padding-inline-start:16px}
+.c-minimal .face .mono{border-radius:50%;border-color:#e3dfea;color:var(--ac)}
+.c-minimal .face.b{background:#FAFAFB}
+/* split */
+.c-split .face{background:#fff;color:#16141c}
+.c-split .face.f::before{content:"";position:absolute;inset:0 auto 0 0;width:34%;background:var(--ac);border-radius:0 120px 120px 0/0 50% 50% 0}
+.c-split .face.f .nmb{max-width:64%}
+.c-split .face.f .brand{position:absolute;left:28px;top:30px;color:#fff;opacity:.85}
+.c-split .face.b{background:var(--ac);color:#fff}
+/* corner */
+.c-corner .face{background:#fff;color:#16141c}
+.c-corner .face.f::before{content:"";position:absolute;width:190px;height:190px;left:-70px;top:-70px;border-radius:50%;background:var(--ac)}
+.c-corner .face.f::after{content:"";position:absolute;width:120px;height:120px;right:-40px;bottom:-40px;border-radius:50%;background:#C9F06B}
+.c-corner .face.b::before{content:"";position:absolute;width:150px;height:150px;right:-60px;top:-60px;border-radius:50%;background:var(--ac);opacity:.9}
+/* mono */
+.c-mono .face{background:#fff;color:#0c0c0c;outline:2px solid #0c0c0c;outline-offset:-14px}
+.c-mono .face .nm::after{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ac);margin-inline-start:8px}
+.c-mono .face .mono{border-radius:50%}
+.c-mono .face.b{background:#0c0c0c;color:#fff;outline-color:#fff}
+/* paper */
+.c-paper .face{background:#F4EFE4;color:#2B2620;font-family:var(--cf,'Amiri',serif)}
+.c-paper .face.f{box-shadow:inset 0 0 0 10px #F4EFE4,inset 0 0 0 11px color-mix(in srgb,var(--ac) 60%,#F4EFE4),0 50px 90px -30px rgba(0,0,0,.6)}
+.c-paper .face .nm{color:color-mix(in srgb,var(--ac) 70%,#2B2620)}
+.c-paper .face .mono{border-radius:50%}
+/* bold */
+.c-bold .face{background:#141217;color:#fff}
+.c-bold .face.f::before{content:attr(data-ini);position:absolute;left:-10px;bottom:-90px;font-size:300px;line-height:1;font-weight:800;color:var(--ac);opacity:.9;font-family:var(--cf,var(--fd))}
+.c-bold .face.f .nmb{max-width:62%}
+.c-bold .face.b{background:var(--ac)}
+/* arc */
+.c-arc .face{background:#101014;color:#fff}
+.c-arc .face.f::before{content:"";position:absolute;width:120px;height:120px;left:-40px;bottom:-40px;border-radius:50%;border:2px solid var(--ac);box-shadow:0 0 0 22px color-mix(in srgb,var(--ac) 22%,transparent),0 0 0 44px color-mix(in srgb,var(--ac) 12%,transparent),0 0 0 66px color-mix(in srgb,var(--ac) 6%,transparent)}
+.c-arc .face.b::before{content:"";position:absolute;width:80px;height:80px;right:-30px;top:-30px;border-radius:50%;border:2px solid var(--ac);box-shadow:0 0 0 18px color-mix(in srgb,var(--ac) 18%,transparent)}
+/* grad */
+.c-grad .face{background:linear-gradient(135deg,color-mix(in srgb,var(--ac) 80%,#fff),var(--ac) 45%,color-mix(in srgb,var(--ac) 45%,#000));color:#fff}
+.c-grad .face.f::before{content:"";position:absolute;width:260px;height:260px;left:-60px;top:-110px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.35),transparent 65%)}
+/* dots */
+.c-dots .face{background:#fff;color:#16141c;background-image:radial-gradient(color-mix(in srgb,var(--ac) 35%,transparent) 1.6px,transparent 1.8px);background-size:16px 16px}
+.c-dots .face .nmb{background:#fff;padding:10px 14px;border-radius:16px;align-self:flex-start;box-shadow:0 8px 20px -12px rgba(0,0,0,.3)}
+.c-dots .face .nm{color:var(--ac)}.c-dots .face.b ul{background:#fff;padding:12px;border-radius:16px}
+/* sunset */
+.c-sunset .face{background:linear-gradient(160deg,#FFB36B,color-mix(in srgb,var(--ac) 85%,#FF6B8B) 60%,var(--ac));color:#fff}
+.c-sunset .face.f::before{content:"";position:absolute;width:140px;height:140px;left:40px;top:-50px;border-radius:50%;background:#FFE6A8;opacity:.75}
+/* gallery + controls */
+.cgal{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.cg{display:grid;gap:6px;padding:6px 6px 8px;border-radius:20px;background:#FAF8FE;border:2px solid transparent;transition:border-color .2s,transform .2s;text-align:center;font-size:12.5px;font-weight:600;color:#4A4460}
+.cg:hover{transform:translateY(-2px)}.cg.on{border-color:var(--wave);background:#fff;box-shadow:0 10px 24px -16px rgba(75,42,174,.6)}
+.cg .pro{font-style:normal}
+.cgw{position:relative;width:100%;aspect-ratio:1.75;border-radius:14px;overflow:hidden;--s:.3}
+.cgw .flip{position:absolute;top:0;right:0;width:520px;max-width:none;height:auto;transform:scale(var(--s));transform-origin:top right;pointer-events:none;cursor:default}
+.cgw .face{box-shadow:none;border-radius:40px}
+.csw{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.csw button{width:30px;height:30px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px var(--line2);transition:transform .2s}
+.csw button.on{box-shadow:0 0 0 2px var(--ink);transform:scale(1.1)}
+.cpick{position:relative;width:30px;height:30px;border-radius:50%;cursor:pointer;box-shadow:0 0 0 1px var(--line2);background-image:conic-gradient(#f43f5e,#f59e0b,#84cc16,#06b6d4,#6366f1,#d946ef,#f43f5e)!important;border:3px solid #fff}
+.cpick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.cfont{display:flex;flex-wrap:wrap;gap:6px}.cfont button{padding:7px 14px;border-radius:999px;background:var(--tint);font-size:13px;color:#4A4460}.cfont button.on{background:var(--wave);color:#fff}
+.ctogs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ctg{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:16px;background:var(--tint);font-size:13px;color:#4A4460;text-align:start}
+.ctg i{width:34px;height:20px;border-radius:99px;background:#D8D0EA;position:relative;flex:none;transition:.2s}
+.ctg i::after{content:"";position:absolute;top:2px;right:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+.ctg.on i{background:var(--wave)}.ctg.on i::after{right:16px}
+.cbrand{margin-top:10px}
+@media(max-width:380px){.ctogs{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.face::before,.face::after{animation:none!important}}
+@media(max-width:600px){.btop{padding:8px 10px}.btop .back img{content:url(/i-2041d83f.png);height:26px}}
 </style>
 </head>
 <body>
@@ -2825,7 +2919,8 @@ const SIDE_T=['skills','langs','interests'];
 const LINKS=['LinkedIn','GitHub','Behance','Dribbble','X','Instagram','YouTube','موقع شخصي','Portfolio','أخرى'];
 const EXTRAS=['الجنسية','تاريخ الميلاد','رخصة القيادة','الحالة الاجتماعية','العنوان','الإقامة'];
 const TPL=[{id:'ats',n:'ATS'},{id:'modern',n:'حديث'},{id:'aca',n:'أكاديمي',pro:1},{id:'eu',n:'أوروبي',pro:1}];
-const CARDS=[{id:'noir',n:'نوار'},{id:'lime',n:'ملوّن'},{id:'glass',n:'زجاجي',pro:1}];
+const CARDS=[{id:'wave',n:'أمواج'},{id:'blob',n:'فقاعة'},{id:'noir',n:'نوار'},{id:'lime',n:'ملوّن'},{id:'pastel',n:'باستيل'},{id:'minimal',n:'بسيط'},{id:'split',n:'نصفين'},{id:'corner',n:'زوايا'},{id:'mono',n:'أبيض وأسود'},{id:'paper',n:'ورقي'},{id:'bold',n:'حرف كبير',pro:1},{id:'arc',n:'دوائر',pro:1},{id:'grad',n:'تدرّج',pro:1},{id:'dots',n:'نقاط',pro:1},{id:'sunset',n:'غروب',pro:1},{id:'glass',n:'زجاجي',pro:1}];
+const CO=()=>Object.assign({font:'',photo:true,qr:true,brand:'',nob:false,al:'s'},S.co||{});const CC=()=>S.cc||S.color;
 const COLORS=['#6b3fd4','#4338ca','#1d4ed8','#0f766e','#86198f','#334155','#111111'];
 const SUM_T=['الملخص المهني','Profile'];
 const sec=(type,o={})=>({id:uid(),type,title:null,items:[],tags:[],...o});
@@ -3211,6 +3306,29 @@ $('#fmtPanel').addEventListener('input',e=>{if(e.target.id==='fmtColor'){S.color
 $('#fmtPanel').addEventListener('change',e=>{if(e.target.id==='fmtColor')drawFmt();if(e.target.id==='fmtPhoto'){fmt().photo=e.target.checked;schedule()}});
 document.addEventListener('click',e=>{const p=$('#fmtPanel');if(!p.hidden&&!e.composedPath().includes(p)&&!e.target.closest('#fmtBtn'))p.hidden=true});
 
+function cardDesignBlk(){const o=CO(),col=CC(),demo=isBlankCV();
+  const front=demo?withSample(cardFront):cardFront(),ini=esc((demo?'م':S.p.name.trim()[0])||'ن');
+  const tg=(k,on,t)=>`<button class="ctg${on?' on':''}" data-ct="${k}"><i></i>${t}</button>`;
+  return `<div class="blk cdesign" id="b-cd"><div class="blk-h"><b>تصميم البطاقة</b><small class="muted">${ar(CARDS.length)} تصميم — اضغط على أي واحد</small></div>
+   <div class="cgal">${CARDS.map(c=>`<button class="cg${c.id===S.card?' on':''}" data-cd="${c.id}" aria-label="${c.n}"><div class="cgw"><div class="flip c-${c.id}${o.al==='c'?' al-c':''}" style="--ac:${col}"><div class="inner"><div class="face f" data-ini="${ini}">${front}</div></div></div></div><span>${c.n}${c.pro&&!S.pro?' <i class="pro">PRO</i>':''}</span></button>`).join('')}</div>
+   <div class="subh">اللون</div><div class="csw">${COLORS.concat(['#C2410C','#BE185D','#15803D']).map(c=>`<button style="background:${c}" data-ccol="${c}" class="${c===col?'on':''}" aria-label="لون"></button>`).join('')}<label class="cpick" title="لون مخصص" style="background:${col}"><input type="color" data-cc value="${/^#[0-9a-f]{6}$/i.test(col)?col:'#6b3fd4'}" aria-label="لون مخصص"></label></div>
+   <div class="subh">الخط</div><div class="cfont">${[['','الافتراضي']].concat(FONTS.map(f=>[f[0],f[1]])).map(([k,t])=>`<button data-cf="${k}" class="${o.font===k?'on':''}">${t}</button>`).join('')}</div>
+   <div class="subh">وش يظهر في البطاقة</div><div class="ctogs">${tg('photo',o.photo,'الصورة الشخصية')}${tg('qr',o.qr,'الباركود في الخلف')}${tg('al',o.al==='c','النص في الوسط')}${tg('nob',!o.nob,'النص في الزاوية')}</div>
+   ${o.nob?'':`<input class="w cbrand" data-co="brand" maxlength="24" placeholder="النص في الزاوية — مثال: اسم شركتك (الافتراضي NUBTHAH)" aria-label="النص في الزاوية" value="${esc(o.brand)}">`}
+  </div>`}
+function fitGal(){requestAnimationFrame(()=>$$('.cgw').forEach(w=>w.style.setProperty('--s',(w.clientWidth/520).toFixed(4))))}
+addEventListener('resize',()=>{if(S.mode==='card')fitGal()});
+function setCO(k,v){S.co=Object.assign(CO(),{[k]:v})}
+document.addEventListener('click',e=>{const f=e.target.closest('#form');if(!f||S.mode!=='card')return;
+  const d=e.target.closest('[data-cd]');if(d){S.card=d.dataset.cd;const it=CARDS.find(x=>x.id===S.card);if(it.pro&&!S.pro)toast('تقدر تجرّب تصميم PRO — العلامة تختفي بعد الترقية');$$('.cg').forEach(b=>b.classList.toggle('on',b===d));schedule();return}
+  const c=e.target.closest('[data-ccol]');if(c){S.cc=c.dataset.ccol;drawForm();schedule();return}
+  const ft=e.target.closest('[data-cf]');if(ft){setCO('font',ft.dataset.cf);const fo=FONTS.find(x=>x[0]===ft.dataset.cf);if(fo)loadFont(fo[0]);drawForm();schedule();return}
+  const t=e.target.closest('[data-ct]');if(t){const o=CO(),k=t.dataset.ct;if(k==='al')setCO('al',o.al==='c'?'s':'c');else if(k==='nob')setCO('nob',!o.nob);else setCO(k,!o[k]);drawForm();schedule();return}
+});
+document.addEventListener('input',e=>{if(S.mode!=='card')return;const el=e.target;
+  if(el.matches('[data-cc]')){S.cc=el.value;el.parentElement.style.background=el.value;$$('.cgw .flip').forEach(x=>x.style.setProperty('--ac',el.value));schedule()}
+  if(el.matches('[data-co]')){setCO(el.dataset.co,el.value.slice(0,24));schedule()}});
+document.addEventListener('change',e=>{if(S.mode==='card'&&e.target.matches('[data-cc]'))drawForm()});
 function drawForm(){
   const P=S.p, usedL=S.links.map(l=>l.t), usedE=S.extra.map(e=>e.k);
   let ph=`<div class="blk" id="b-p"><div class="blk-h"><b>${S.mode==='card'?'بيانات البطاقة':'المعلومات الشخصية'}</b></div>
@@ -3232,9 +3350,9 @@ function drawForm(){
    <div class="chips">${EXTRAS.filter(o=>!usedE.includes(o)).map(o=>`<button data-act="addExtra" data-v="${o}">+ ${o}</button>`).join('')}<button data-act="addExtra" data-v="">+ حقل آخر</button></div>`}
   </div>`;
   if(S.mode==='card'){
-    form.innerHTML=`<div class="blk cardintro"><b>✦ بطاقة أعمالك</b><p class="muted">اكتب بياناتك هنا وتظهر على البطاقة مباشرة. اختر شكلها ولونها من فوق المعاينة، واضغط "مشاركة" تاخذ الباركود.</p></div>`+ph
+    form.innerHTML=cardDesignBlk()+ph
       +`<div class="blk"><div class="blk-h"><b>نص إضافي على البطاقة</b></div><div class="fields"><input class="w" data-p="company" placeholder="الشركة أو الجهة (اختياري)" aria-label="الشركة" value="${esc(P.company||'')}"><input class="w" data-p="tagline" placeholder="عبارة قصيرة تحت اسمك (اختياري) — مثال: نصمم تجارب تفرق" aria-label="عبارة" value="${esc(P.tagline||'')}"></div></div>`;
-    $('#jump').innerHTML='';return;
+    $('#jump').innerHTML='';fitGal();return;
   }
   let h=`<div class="blk smart" id="b-sum"><div class="blk-h"><b>الملخص المهني</b><span class="aibadge">✦ ذكاء اصطناعي</span></div>
    <p class="muted" style="margin:-4px 0 10px;font-size:13px">اكتب عن نفسك بأي طريقة: خبراتك، وين اشتغلت، دراستك، مهاراتك، لغاتك، شهاداتك… واضغط <b>رتّبها</b>، ونكتب لك ملخص احترافي ونوزّع الباقي على أقسام سيرتك تلقائيًا.</p>
@@ -3436,12 +3554,15 @@ function qr(seed){
   }return out;
 }
 const ICO={LinkedIn:'in',GitHub:'gh',Behance:'Bē',Dribbble:'dr',X:'X',Instagram:'ig',YouTube:'yt'};
+function cardFront(){const P=S.p,o=CO(),ini=esc(P.name.trim()[0]||'ن'),ph=o.photo&&P.photo;
+  return `<div class="brow" style="align-items:start"><div class="mono" style="${ph?`background-image:url(${P.photo});border:0`:''}">${ph?'':ini}</div>${o.nob?'':`<span class="brand">${esc(o.brand||'NUBTHAH')}</span>`}</div>
+    <div class="nmb"><div class="nm">${esc(P.name||'اسمك هنا')}</div><div class="ti">${esc(P.title||'مسماك الوظيفي')}${P.company?' · '+esc(P.company):''}</div>${P.tagline?`<div class="tg">${esc(P.tagline)}</div>`:''}</div>`}
 function cardHTML(){
   const P=S.p,ini=esc(P.name.trim()[0]||'ن'),main=S.links.find(l=>l.u);
   const slug=main?main.u.split('/').filter(Boolean).pop():'you';
   $('#flip').className='flip c-'+S.card+($('#flip').classList.contains('back')?' back':'');
-  $('#cf').innerHTML=`<div class="brow" style="align-items:start"><div class="mono" style="${P.photo?`background-image:url(${P.photo});border:0`:''}">${P.photo?'':ini}</div><span style="font-size:12px;opacity:.6;letter-spacing:2px">NUBTHAH</span></div>
-    <div><div class="nm">${esc(P.name||'اسمك هنا')}</div><div class="ti">${esc(P.title||'مسماك الوظيفي')}${P.company?' · '+esc(P.company):''}</div>${P.tagline?`<div class="tg">${esc(P.tagline)}</div>`:''}</div>`;
+  $('#cf').innerHTML=cardFront();$('#cf').dataset.ini=P.name.trim()[0]||'ن';
+  const o=CO();$('#flip').classList.toggle('al-c',o.al==='c');$('#flip').classList.toggle('noqr',!o.qr);
   const rows=[[ic('mail',13),P.email],[ic('phone',13),P.phone],[ic('pin',13),P.city],...S.links.filter(l=>l.u).slice(0,2).map(l=>[ICO[l.t]||'↗',l.u.replace(/^https?:\/\/(www\.)?/,'')])].filter(r=>r[1]);
   $('#cb').innerHTML=`<div class="brow" style="height:100%"><ul>${rows.map(([i,v])=>`<li><em>${i}</em><span dir="ltr">${esc(v)}</span></li>`).join('')}</ul>
     <div style="display:flex;flex-direction:column;align-items:center;gap:8px"><div class="qr">${qrSVG(qrOf(cardLink()),2)}</div><small style="font-size:11px;opacity:.7" dir="ltr">${cardLink().replace('https://','')}</small></div></div>`;
@@ -3455,7 +3576,7 @@ function render(){
     const cv=$('#cv');decoCV(cv);cv.dir=S.dir;cv.classList.toggle('ltr',S.dir==='ltr');
     const demo=isBlankCV();cv.classList.toggle('demo',demo);
     cv.innerHTML=(demo?'<div class="demo-tag">مثال توضيحي — اكتب بياناتك وتتغيّر هنا مباشرة</div>'+withSample(cvHTML):cvHTML())+(isProSel()&&!S.pro?'<div class="wm"><span>نُبذة PRO</span></div>':'');fit();
-  }else{const demo=isBlankCV();$('#cardBox').style.setProperty('--ac',S.color);$('#cardBox').classList.toggle('demo',demo);demo?withSample(cardHTML):cardHTML()}
+  }else{const demo=isBlankCV();{const f=FONTS.find(x=>x[0]===CO().font);if(f)loadFont(f[0]);$('#cardBox').style.setProperty('--ac',CC());if(f)$('#cardBox').style.setProperty('--cf',f[2]);else $('#cardBox').style.removeProperty('--cf')}$('#cardBox').classList.toggle('demo',demo);demo?withSample(cardHTML):cardHTML()}
   if($('#dPrevBox'))dPrevPaint();
   pgUpdate();
 }
@@ -4698,7 +4819,7 @@ function mpv(on){const a=$('#app');a.classList.toggle('pv',on);document.body.cla
 $('#mtabs').onclick=e=>{if(e.target.closest('button'))mpv(true)};
 $('#mpvScrim').onclick=()=>mpv(false);
 (()=>{const c=$('.builder .canvas');if(!c)return;
-  const h=document.createElement('div');h.className='mpv-head';h.innerHTML='<i class="grab"></i><b>معاينة سيرتك</b><button type="button" class="x" aria-label="إغلاق المعاينة">✕</button><button type="button" class="pdf">PDF ↓</button>';c.prepend(h);
+  const h=document.createElement('div');h.className='mpv-head';h.innerHTML='<i class="grab"></i><b>'+(S.mode==='card'?'معاينة بطاقتك':'معاينة سيرتك')+'</b><button type="button" class="x" aria-label="إغلاق المعاينة">✕</button><button type="button" class="pdf">PDF ↓</button>';c.prepend(h);
   h.querySelector('.x').onclick=()=>mpv(false);h.querySelector('.pdf').onclick=()=>$('#dlBtn').click();
   let y0=null,dy=0;
   h.addEventListener('touchstart',e=>{y0=e.touches[0].clientY;dy=0;c.style.transition='none'},{passive:true});
