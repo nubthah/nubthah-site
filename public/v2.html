@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-<head>
-<meta name="robots" content="noindex,nofollow">
+<head><meta name="robots" content="noindex,nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>نُبذة — سيرتك وبطاقتك بهوية تليق بطموحك</title>
@@ -1264,6 +1263,49 @@ h2 .g{background:none;-webkit-background-clip:initial;background-clip:initial;co
 @media(max-width:600px){.btop{padding:8px 10px}.btop .back img{content:url(/i-2041d83f.png);height:26px}}
 .atsrow{margin-top:26px;display:grid;gap:10px}.atsrow small{color:#D9CDF7;font-size:13px}
 .atsrow div{display:flex;flex-wrap:wrap;gap:8px}.atsrow span{padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;font-size:13px;font-weight:600;letter-spacing:.2px;font-family:'DM Sans',var(--fb)}
+/* ===== hub (no sidebar) ===== */
+.dside,.dscrim,.dmenu{display:none!important}
+.dshell{grid-template-columns:minmax(0,1fr)!important}
+.dshell.prev{grid-template-columns:minmax(0,1fr) 440px!important}
+@media(max-width:1100px){.dshell.prev{grid-template-columns:minmax(0,1fr)!important}}
+.dbody{max-width:1160px;width:100%;margin-inline:auto}
+.dbar{gap:12px}
+.dlogo2 img{height:30px;display:block}
+.dback{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:#fff;font-size:13.5px;font-weight:600;color:var(--wave);box-shadow:0 6px 18px -12px rgba(40,20,100,.5)}
+.dtools{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:4px 32px 6px;max-width:1224px;width:100%;margin-inline:auto}
+.dtools::-webkit-scrollbar{display:none}
+.dtl{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;background:#fff;color:#4A4460;font-size:13px;font-weight:600;border:0;font-family:inherit;cursor:pointer;box-shadow:0 4px 14px -10px rgba(40,20,100,.5)}
+.dtl svg{color:var(--wave)}.dtl.on{background:var(--wave);color:#fff}.dtl.on svg{color:var(--leaf)}
+.hubtabs{display:none}
+.hubg{display:block}
+.hubg .dh3{margin:6px 4px 12px;display:flex;align-items:center;gap:10px}
+.hubg .dh3::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 4px rgba(201,240,107,.3)}
+.hubg+.hubg{margin-top:6px}
+.dgrid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.dcard b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.dcard .dpro{font-size:10px}
+label.dcard{cursor:pointer}
+.dstats .dstat small{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+@media(max-width:860px){
+ .dtools{padding:4px 16px 6px}
+ .hubtabs{display:flex;gap:6px;padding:5px;border-radius:999px;background:#fff;box-shadow:0 10px 30px -22px rgba(40,20,100,.4);position:sticky;top:64px;z-index:5}
+ .hubtabs button{flex:1;padding:11px 6px;border-radius:999px;border:0;background:none;font:inherit;font-size:13.5px;font-weight:600;color:#5E5775;cursor:pointer}
+ .hubtabs button.on{background:var(--wave);color:#fff}
+ .hubg{display:none}.hubg.on{display:block}.hubg .dh3{display:none}
+ .dstats{grid-template-columns:1fr 1fr;gap:10px}.dstat{padding:14px;border-radius:22px}.dstat b{font-size:22px}.dstat small{font-size:11.5px}
+ .dhello{padding:22px 20px 40px}
+ .dbar .dtog span{display:none}
+}
+/* hub mobile overflow fix */
+.dshell>.dmain,.dmain{min-width:0;max-width:100%}
+.dbar h2{min-width:0;flex:1 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dtools{max-width:100%;min-width:0}
+@media(max-width:600px){.dback span{display:none}.dback{padding:8px 10px}.dbar h2{font-size:17px}}
+@media(max-width:600px){
+.hubg .dgrid{grid-template-columns:1fr 1fr!important;gap:10px}
+.hubg .dcard{padding:14px 12px;min-height:0}
+.hubg .dcard b,.hubg .dcard h4{font-size:14px}
+.hubg .dcard p,.hubg .dcard small{font-size:11.5px;line-height:1.5}
+}
 </style>
 </head>
 <body>
@@ -3944,7 +3986,8 @@ function renderDash(){
       `<div class="dpcard"><b>الباقة المجانية</b><span>${left===Infinity?'':`باقي لك ${ar(left)} من ${ar(FREE_AI)} تجارب للذكاء الاصطناعي`}</span><a href="#home/plan" class="btn btn-lime btn-sm">رقّ لـ Pro</a></div>`}</div>
    </aside>
    <div class="dscrim" data-dmenu></div>
-   <section class="dmain"><header class="dbar"><button class="dmenu" data-dmenu aria-label="القائمة">${ic('menu',22)}</button><h2 id="dTitle"></h2><button class="btn btn-ghost btn-sm dtog" data-dprev>${ic('eye',16)}<span id="dTogT">${pon?'اخفِ السيرة':'اعرض سيرتي'}</span></button><span class="accslot"></span></header>
+   <section class="dmain"><header class="dbar"><a href="#top" class="dlogo2" aria-label="نُبذة — الصفحة الرئيسية"><img src="/i-2041d83f.png" alt=""></a>${pg?`<a href="#home" class="dback">${ic('home',16)}<span>الرئيسية</span></a>`:''}<h2 id="dTitle"></h2><button class="btn btn-ghost btn-sm dtog" data-dprev>${ic('eye',16)}<span id="dTogT">${pon?'اخفِ السيرة':'اعرض سيرتي'}</span></button><span class="accslot"></span></header>
+    ${pg?`<nav class="dtools" aria-label="الأدوات">${hubTools().map(([i,t,d,h,k])=>hubLink(i,t,h,k,'dtl'+(h==='#home/'+pg?' on':''))).join('')}</nav>`:''}
     <div class="dbody" id="dBody"></div></section>
    <aside class="dprev" aria-label="معاينة سيرتك"><div class="dprev-h"><b>${ic('eye',16)} سيرتك الآن</b><button class="dprev-x" data-dprev aria-label="إخفاء">✕</button></div>
     <div class="dprev-s"><div class="dprev-box" id="dPrevBox"></div></div>
@@ -4000,6 +4043,19 @@ function docDays(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d.until||''))return null;retu
 function docStatus(d){const n=docDays(d);if(n===null)return['none','بدون تاريخ انتهاء'];if(n<0)return['bad','منتهية'];if(n<=30)return['warn',`تنتهي بعد ${ar(n)} يوم`];if(n<=90)return['soon',`تنتهي بعد ${ar(n)} يوم`];return['ok','سارية حتى '+d.until]}
 
 /* الرئيسية */
+function hubGroups(){const g=[
+ ['tools','أدواتي',[['edit','سيرتي الذاتية','صمّم وعدّل ونزّل PDF','#build'],['card','بطاقة الأعمال','١٦ تصميم بباركود','#build-card'],['qr','صفحتي العامة','رابط يجمع سيرتك وبطاقتك','#profile'],['target','فحص ATS','وش متحقق ووش ناقص','#build-ats'],['file','ارفع سيرتك القديمة','PDF أو Word وننقلها لك','^imp']]],
+ ['grow','طوّر سيرتك',[['key','الكلمات المفتاحية','أهم الكلمات لتخصصك','!kw'],['cap','الدورات والشهادات','وش ترفع فيه قيمتك','!cr'],['edit','رتّب سيرتي','اكتب عن نفسك ونرتّبها','#home/arrange','ai'],['spark','نسخة لكل وظيفة','طابق سيرتك مع الإعلان','#home/tailor','pro'],['chat','تجهيز المقابلة','أسئلة متوقعة وإجاباتها','#home/interview','pro'],['globe','ترجمة السيرة','عربي ↔ إنجليزي','#home/translate','pro']]],
+ ['path','مساري المهني',[['list','تتبع التقديمات','كل وظيفة قدّمت عليها','#home/tracker','pro'],['id','الرخص والتذكيرات','ننبهك قبل الانتهاء','#home/licenses'],['chart','رابطي والإحصائيات','زيارات صفحتك','#home/link'],['crown','الاشتراك',isProU()?'أنت على Pro':'باقتك وخيارات Pro','#home/plan']]]];
+ if(user&&user.admin)g[2][2].push(['chart','لوحة الإدارة','الزيارات والاشتراكات','#home/admin']);return g}
+function hubTools(){return hubGroups().flatMap(g=>g[2]).filter(x=>x[3]!=='^imp')}
+function hubLink(i,t,h,k,cls,d){const inner=`${ic(i,cls==='dcard'?22:15)}${cls==='dcard'?'':''}<span>${t}</span>`;
+  if(cls==='dcard'){const body=`<div class="fi">${ic(i,22)}</div><b>${t}${proChip(k)}</b><span>${d||''}</span>`;
+    return h==='^imp'?`<label class="dcard">${body}<input type="file" class="cvimp" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden></label>`:h[0]==='!'?`<button class="dcard" data-${h.slice(1)}>${body}</button>`:`<a href="${h}" class="dcard">${body}</a>`}
+  return h[0]==='!'?`<button class="${cls}" data-${h.slice(1)}>${inner}</button>`:`<a href="${h}" class="${cls}">${inner}</a>`}
+function hubCur(){try{return localStorage.getItem('nubthah_hub')||'tools'}catch(e){return 'tools'}}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-hub]');if(!b)return;try{localStorage.setItem('nubthah_hub',b.dataset.hub)}catch(_){}
+  $$('[data-hub]').forEach(x=>x.classList.toggle('on',x===b));$$('.hubg').forEach(g=>g.classList.toggle('on',g.dataset.g===b.dataset.hub))});
 function dHome(){
   const sc=(()=>{try{return score()}catch(e){return{s:0,tip:''}}})(),first=((user&&user.name)||S.p.name||'').split(' ')[0];
   const docs=(S.docs||[]).filter(d=>d.until).sort((a,b)=>(a.until>b.until?1:-1)),near=docs.find(d=>{const n=docDays(d);return n!==null&&n<=90});
@@ -4013,9 +4069,8 @@ function dHome(){
     <a href="#home/licenses" class="dstat${near?' alert':''}"><span>الرخص والشهادات</span><b>${ar((S.docs||[]).length)}</b><small>${near?esc(near.name)+' — '+docStatus(near)[1]:docs.length?'كلها سارية':'أضف تاريخ انتهاء رخصك'}</small></a>
     <a href="#home/tracker" class="dstat" id="stApps"><span>تقديماتك</span><b>${isProU()?'…':ic('crown',20)}</b><small>${isProU()?'تابع كل وظيفة قدّمت عليها':'متاحة في Pro'}</small></a>
    </div>
-   <label class="dimp">${ic('file',22)}<div><b>ارفع سيرتك القديمة</b><span>PDF أو Word — ننقلها للتصميم الجديد ونقول لك وش ناقص</span></div><input type="file" class="cvimp" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden></label>
-   <h3 class="dh3">ابدأ من هنا</h3>
-   <div class="dgrid">${Q.map(([i,t,d,h])=>h[0]==='!'?`<button class="dcard" data-${h.slice(1)}><div class="fi">${ic(i,22)}</div><b>${t}</b><span>${d}</span></button>`:`<a href="${h}" class="dcard"><div class="fi">${ic(i,22)}</div><b>${t}</b><span>${d}</span></a>`).join('')}</div>`);
+   <div class="hubtabs" role="tablist">${hubGroups().map(([id,t])=>`<button data-hub="${id}" class="${id===hubCur()?'on':''}">${t}</button>`).join('')}</div>
+   ${hubGroups().map(([id,t,items])=>`<section class="hubg${id===hubCur()?' on':''}" data-g="${id}"><h3 class="dh3">${t}</h3><div class="dgrid">${items.map(([i,tt,d,h,k])=>hubLink(i,tt,h,k,'dcard',d)).join('')}</div></section>`).join('')}`);
   if(isProU()){
     API('/stats').then(r=>r.json()).then(d=>{const e=$('#stViews b');if(e)e.textContent=ar(d.views||0)}).catch(()=>{});
     API('/tracker').then(r=>r.json()).then(d=>{const e=$('#stApps b');if(e)e.textContent=ar((d.items||[]).length)}).catch(()=>{});
