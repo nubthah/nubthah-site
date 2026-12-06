@@ -1306,6 +1306,8 @@ label.dcard{cursor:pointer}
 .hubg .dcard b,.hubg .dcard h4{font-size:14px}
 .hubg .dcard p,.hubg .dcard small{font-size:11.5px;line-height:1.5}
 }
+/* logo on purple: clean white silhouette */
+.nav:not(.solid) .logo img,footer .logo img{filter:brightness(0) invert(1)!important;content:normal}
 </style>
 </head>
 <body>
@@ -1443,7 +1445,7 @@ label.dcard{cursor:pointer}
 
 <footer>
   <div class="wrap">
-    <div><a class="logo" href="#top"><img src="/i-8a5fd05b.png" alt="نُبذة"></a><p style="margin-top:14px;max-width:300px">منصة سعودية لتصميم السير الذاتية وبطاقات الأعمال بالعربي والإنجليزي.</p></div>
+    <div><a class="logo" href="#top"><img src="/i-8a5fd05b.png" alt="نُبذة"></a><p style="margin-top:14px;max-width:300px">منصة سعودية تبني حضورك المهني: سيرة ذاتية، بطاقة أعمال، وصفحة شخصية تعرض مشاريعك، بالعربي والإنجليزي.</p></div>
     <div><h5>المنتج</h5><ul><li><a href="#build">منشئ السيرة</a></li><li><a href="#build-card">بطاقة الأعمال</a></li><li><a href="#build-ats">فحص ATS</a></li><li><a href="#templates">القوالب</a></li><li><a href="#pricing">الأسعار</a></li></ul></div>
     <div><h5>نُبذة</h5><ul><li><a href="#about">من نحن</a></li><li><a href="#how">طريقة العمل</a></li><li><a href="#faq">الأسئلة الشائعة</a></li><li><a href="mailto:info@nubthah.com">تواصل معنا</a></li></ul></div>
     <div><h5>قانوني</h5><ul><li><a href="#privacy">سياسة الخصوصية</a></li><li><a href="#terms">الشروط والأحكام</a></li><li><a href="#refund">الاسترجاع والإلغاء</a></li></ul></div>
@@ -4812,7 +4814,7 @@ $('#dlBtn').onclick=()=>{
 
 /* ---------- صفحات: من نحن، الخصوصية، الشروط ---------- */
 const PAGES={
-about:['من نحن',`<p>نُبذة منصة سعودية تساعدك تصمّم سيرتك الذاتية وبطاقة أعمالك بالعربي والإنجليزي في دقائق، بقوالب متوافقة مع أنظمة التوظيف (ATS).</p>
+about:['من نحن',`<p>نُبذة منصة سعودية تساعدك تبني حضورك المهني بالعربي والإنجليزي في دقائق: سيرة ذاتية بقوالب متوافقة مع أنظمة التوظيف (ATS)، وبطاقة أعمال، وصفحة شخصية تعرض فيها مشاريعك وأعمالك للوظيفة أو للبزنس.</p>
 <p>هدفنا إن كل باحث عن عمل في السعودية يقدر يقدّم نفسه بأفضل صورة: سيرة واضحة، وكلمات مفتاحية مناسبة لتخصصه، وصفحة مهنية يشاركها بباركود.</p>
 <p>لأي استفسار أو اقتراح: <a href="mailto:info@nubthah.com">info@nubthah.com</a></p>`],
 privacy:['سياسة الخصوصية',`<p class="upd">آخر تحديث: نوفمبر ٢٠٢٦</p>
