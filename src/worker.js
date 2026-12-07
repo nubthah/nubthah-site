@@ -152,7 +152,7 @@ function ensureSchema(env){
   return schemaReady;
 }
 // رقم نسخة الجداول: إذا تطابق نتخطى إنشاء الجداول (أسرع بكثير عند تشغيل السيرفر)، ولو أضفنا جدول أو عمود نزيد الرقم
-const SCHEMA_V = '9';
+const SCHEMA_V = '10';
 function migrate(env){
   return env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, picture TEXT, via TEXT, plan TEXT DEFAULT 'free', ai_used INTEGER DEFAULT 0, created INTEGER)`),
@@ -172,6 +172,11 @@ function migrate(env){
       'CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, uid TEXT, link TEXT, status TEXT, created INTEGER, paid INTEGER, pay_id TEXT)',
       'CREATE TABLE IF NOT EXISTS contacts(id TEXT PRIMARY KEY, uid TEXT, data TEXT, created INTEGER, seen INTEGER DEFAULT 0)',
       'CREATE INDEX IF NOT EXISTS contacts_uid ON contacts(uid, created)',
+      'CREATE TABLE IF NOT EXISTS orgs(id TEXT PRIMARY KEY, slug TEXT UNIQUE, name TEXT, owner TEXT, brand TEXT, seats INTEGER DEFAULT 5, trial_until INTEGER, paid_until INTEGER, sub_id TEXT, sub_status TEXT, code TEXT UNIQUE, domain TEXT, auto_join INTEGER DEFAULT 0, created INTEGER)',
+      'CREATE TABLE IF NOT EXISTS org_members(org TEXT, mkey TEXT, uid TEXT, email TEXT, role TEXT, status TEXT, data TEXT, created INTEGER, joined INTEGER, PRIMARY KEY(org, mkey))',
+      'CREATE UNIQUE INDEX IF NOT EXISTS org_members_email ON org_members(org, email)', 'CREATE INDEX IF NOT EXISTS org_members_uid ON org_members(uid)', 'CREATE INDEX IF NOT EXISTS org_members_em ON org_members(email)',
+      'ALTER TABLE contacts ADD COLUMN org TEXT', 'ALTER TABLE contacts ADD COLUMN mkey TEXT', 'CREATE INDEX IF NOT EXISTS contacts_org ON contacts(org, created)',
+      'ALTER TABLE orders ADD COLUMN org TEXT', 'ALTER TABLE orders ADD COLUMN seats INTEGER',
       'ALTER TABLE views ADD COLUMN pdfs INTEGER DEFAULT 0', 'ALTER TABLE views ADD COLUMN saves INTEGER DEFAULT 0', 'ALTER TABLE views ADD COLUMN clicks INTEGER DEFAULT 0'])
       await env.DB.prepare(q).run().catch(() => {});
     await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)').run().catch(() => {});
@@ -370,7 +375,7 @@ async function adminStats(req, env){
 }
 
 /* ---------- الرابط الشخصي + الصفحة العامة + الإحصائيات ---------- */
-const RESERVED = new Set('api img og cv c home build admin www mail about privacy terms pricing login signup logout dashboard settings help support info nubthah profile u app static assets index favicon robots sitemap templates connect inbox'.split(' '));
+const RESERVED = new Set('api img og cv c home build admin www mail about privacy terms pricing login signup logout dashboard settings help support info nubthah profile u app static assets index favicon robots sitemap templates connect inbox join team org teams business company'.split(' '));
 const isPro = u => u && u.plan === 'pro';
 async function setUsername(req, env){
   const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
@@ -378,6 +383,7 @@ async function setUsername(req, env){
   const n = String(username).trim().toLowerCase();
   if (!/^[a-z][a-z0-9_-]{2,29}$/.test(n)) return json({ error: 'bad_username' }, 400);
   if (RESERVED.has(n)) return json({ error: 'taken' }, 409);
+  if (await env.DB.prepare('SELECT 1 FROM orgs WHERE slug=?').bind(n).first().catch(() => null)) return json({ error: 'taken' }, 409);
   const r = await env.DB.prepare('UPDATE users SET username=? WHERE id=?').bind(n, u.id).run().catch(() => null);
   if (!r) return json({ error: 'taken' }, 409);
   return json({ ok: true, link: 'https://nubthah.com/' + n });
@@ -453,7 +459,7 @@ async function usernameCheck(req, env, ip){
   if (!/^[a-z][a-z0-9_-]{2,29}$/.test(n)) return json({ ok: true, available: false, reason: 'bad' });
   if (RESERVED.has(n)) return json({ ok: true, available: false, reason: 'taken' });
   await ensureSchema(env);
-  const r = await env.DB.prepare('SELECT 1 FROM users WHERE username=?').bind(n).first();
+  const r = await env.DB.prepare('SELECT 1 FROM users WHERE username=?').bind(n).first() || await env.DB.prepare('SELECT 1 FROM orgs WHERE slug=?').bind(n).first().catch(() => null);
   return json({ ok: true, available: !r, reason: r ? 'taken' : '' });
 }
 let countCache = null;
@@ -485,6 +491,7 @@ async function connectPost(req, env, ctx, ip){
   if (c.email && !EMAIL_RE.test(c.email)) return json({ error: 'bad_email' }, 400);
   if (b.hp) return json({ ok: true });
   await ensureSchema(env);
+  if (b.org && b.m) { const oid = await orgConnect(env, ctx, c, b.org, b.m); bump(env, ctx, 'connect'); return oid ? json({ ok: true }) : json({ error: 'not_found' }, 404); }
   const u = await userByKey(env, b.to); if (!u) return json({ error: 'not_found' }, 404);
   const id = crypto.randomUUID();
   await env.DB.prepare('INSERT INTO contacts(id,uid,data,created,seen) VALUES(?,?,?,?,0)').bind(id, u.id, JSON.stringify(c), Date.now()).run();
@@ -511,9 +518,10 @@ async function connectDel(req, env){
 }
 const PV_COL = { pdf: 'pdfs', save: 'saves', click: 'clicks' };
 async function pvEvent(req, env, ctx, ip){
-  const { to = '', e = '' } = await req.json().catch(() => ({}));
+  const { to = '', e = '', org = '', m = '' } = await req.json().catch(() => ({}));
   const col = PV_COL[e]; if (!col || limited(ip, 'pv', 300)) return json({ ok: false });
   await ensureSchema(env);
+  if (org && m) return json({ ok: await orgPv(env, ctx, org, m, col) });
   const u = await userByKey(env, to); if (!u) return json({ ok: false });
   const day = new Date().toISOString().slice(0, 10);
   ctx.waitUntil(env.DB.prepare(`INSERT INTO views(uid,day,views,scans,${col}) VALUES(?,?,0,0,1) ON CONFLICT(uid,day) DO UPDATE SET ${col}=COALESCE(${col},0)+1`).bind(u.id, day).run().catch(() => {}));
@@ -648,6 +656,319 @@ async function googleAuth(req, env, ctx){
   return json({ user: pub(user) }, 200, { 'set-cookie': await startSession(env, user) });
 }
 
+
+/* ---------- نُبذة للشركات: مساحة الشركة، الفريق، صفحات الموظفين ---------- */
+const ORG_SEAT_PRICE = 19, ORG_TRIAL_DAYS = 14, ORG_MIN_SEATS = 3, ORG_MAX_SEATS = 500;
+const ORG_IMG = /^data:image\/(png|jpe?g|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
+const HEX = /^#[0-9a-f]{6}$/i;
+const now_ = () => Date.now();
+function orgBrand(b){
+  b = b && typeof b === 'object' ? b : {};
+  const s = (v, n) => clip(v, n), img = (v, max) => typeof v === 'string' && ORG_IMG.test(v) && v.length <= max ? v : '';
+  const url = v => { const t = s(v, 200).replace(/^https?:\/\//i, ''); return /^[\w.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(t) ? t : ''; };
+  const sb = b.banner && typeof b.banner === 'object' ? b.banner : {};
+  return { logo: img(b.logo, 280000), color: HEX.test(b.color) ? b.color : '#4B2AAE', color2: HEX.test(b.color2) ? b.color2 : '#2E1A75', accent: HEX.test(b.accent) ? b.accent : '#C9F06B',
+    tagline: s(b.tagline, 90), about: clip(String(b.about || '').replace(/\r/g, ''), 700).replace(/ {2,}/g, ' '), website: url(b.website), phone: s(b.phone, 30), email: EMAIL_RE.test(s(b.email, 120)) ? s(b.email, 120).toLowerCase() : '',
+    address: s(b.address, 160), map: url(b.map), linkedin: url(b.linkedin), x: url(b.x),
+    banner: { t: s(sb.t, 90), u: url(sb.u) } };
+}
+function memberData(d){
+  d = d && typeof d === 'object' ? d : {};
+  const photo = typeof d.photo === 'string' && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(d.photo) && d.photo.length <= 200000 ? d.photo : '';
+  return { name: clip(d.name, 80), title: clip(d.title, 80), dept: clip(d.dept, 60), phone: clip(d.phone, 30), mobile: clip(d.mobile, 30), linkedin: clip(d.linkedin, 160).replace(/^https?:\/\//i, ''), photo, showCv: !!d.showCv };
+}
+const orgState = o => { const t = now_(); return o.paid_until > t ? 'active' : o.trial_until > t ? 'trial' : 'expired'; };
+const orgLive = o => orgState(o) !== 'expired' || (o.paid_until || o.trial_until || 0) > now_() - 7 * 864e5; // أسبوع سماح بعد الانتهاء
+function orgPub(o, extra = {}){
+  let brand = {}; try { brand = orgBrand(JSON.parse(o.brand || '{}')); } catch (e) { brand = orgBrand({}); }
+  return { id: o.id, slug: o.slug, name: o.name, brand, seats: o.seats, state: orgState(o), trial_until: o.trial_until || null, paid_until: o.paid_until || null,
+    sub: o.sub_id ? (o.sub_status || 'active') : null, code: o.code, domain: o.domain || '', auto_join: !!o.auto_join, price: ORG_SEAT_PRICE, min_seats: ORG_MIN_SEATS, ...extra };
+}
+const mKey = s => String(s || '').toLowerCase().replace(/@.*$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'm';
+async function freeMKey(env, org, base){
+  base = /^[a-z]/.test(base) ? base : 'm-' + base;
+  for (let i = 0; i < 50; i++) { const k = i ? base + '-' + (i + 1) : base;
+    if (!(await env.DB.prepare('SELECT 1 FROM org_members WHERE org=? AND mkey=?').bind(org, k).first())) return k; }
+  return base + '-' + Math.random().toString(36).slice(2, 6);
+}
+async function slugFree(env, s, exceptOrg){
+  if (!/^[a-z][a-z0-9-]{2,29}$/.test(s) || RESERVED.has(s)) return false;
+  if (await env.DB.prepare('SELECT 1 FROM users WHERE username=?').bind(s).first()) return false;
+  const o = await env.DB.prepare('SELECT id FROM orgs WHERE slug=?').bind(s).first();
+  return !o || o.id === exceptOrg;
+}
+// عضويتي: أي شركة أنا فيها وبأي دور
+async function myOrg(env, u){
+  const m = await env.DB.prepare("SELECT * FROM org_members WHERE (uid=? OR email=?) AND status IN ('active','pending','invited') ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END LIMIT 1").bind(u.id, u.email).first();
+  if (!m) return null;
+  // دعوة بنفس الإيميل: تنربط تلقائيًا أول ما يسجّل
+  if (m.status === 'invited' && m.email === u.email) { await env.DB.prepare("UPDATE org_members SET uid=?, status='active', joined=? WHERE org=? AND mkey=?").bind(u.id, now_(), m.org, m.mkey).run(); m.uid = u.id; m.status = 'active'; }
+  else if (!m.uid && m.email === u.email) { await env.DB.prepare('UPDATE org_members SET uid=? WHERE org=? AND mkey=?').bind(u.id, m.org, m.mkey).run(); m.uid = u.id; }
+  const o = await env.DB.prepare('SELECT * FROM orgs WHERE id=?').bind(m.org).first();
+  return o ? { o, m } : null;
+}
+const isOrgAdmin = x => x && x.m.status === 'active' && (x.m.role === 'owner' || x.m.role === 'admin');
+const seatsUsed = async (env, org) => ((await env.DB.prepare("SELECT COUNT(*) n FROM org_members WHERE org=? AND status IN ('active','invited')").bind(org).first()) || {}).n || 0;
+function memberOut(m, st){
+  let d = {}; try { d = JSON.parse(m.data || '{}'); } catch (e) {}
+  return { key: m.mkey, email: m.email, role: m.role, status: m.status, linked: !!m.uid, created: m.created, joined: m.joined || null, ...memberData(d), stats: st || null };
+}
+async function orgGet(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  const x = await myOrg(env, u); if (!x) return json({ org: null });
+  const me = memberOut(x.m);
+  if (!isOrgAdmin(x)) return json({ org: orgPub(x.o, { code: undefined, domain: undefined }), me, admin: false, link: 'https://nubthah.com/' + x.o.slug + '/' + x.m.mkey });
+  const since = new Date(now_() - 29 * 864e5).toISOString().slice(0, 10);
+  const [ms, vs, cs] = await env.DB.batch([
+    env.DB.prepare("SELECT * FROM org_members WHERE org=? AND status!='removed' ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created").bind(x.o.id),
+    env.DB.prepare("SELECT uid, SUM(views) v, SUM(scans) s, SUM(saves) sv, SUM(clicks) c FROM views WHERE uid LIKE ? AND day>=? GROUP BY uid").bind('m:' + x.o.id + ':%', since),
+    env.DB.prepare('SELECT mkey, COUNT(*) n FROM contacts WHERE org=? GROUP BY mkey').bind(x.o.id)]);
+  const V = Object.fromEntries((vs.results || []).map(r => [r.uid.split(':').pop(), r])), C = Object.fromEntries((cs.results || []).map(r => [r.mkey, r.n]));
+  const members = (ms.results || []).map(m => memberOut(m, { views: (V[m.mkey] || {}).v || 0, scans: (V[m.mkey] || {}).s || 0, saves: (V[m.mkey] || {}).sv || 0, clicks: (V[m.mkey] || {}).c || 0, contacts: C[m.mkey] || 0 }));
+  return json({ org: orgPub(x.o, { used: members.filter(m => m.status === 'active' || m.status === 'invited').length }), me, admin: true, members, link: 'https://nubthah.com/' + x.o.slug + '/' + x.m.mkey });
+}
+async function orgCreate(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  if (await myOrg(env, u)) return json({ error: 'already' }, 409);
+  const b = await req.json().catch(() => ({}));
+  const name = clip(b.name, 80), slug = String(b.slug || '').trim().toLowerCase();
+  if (!name) return json({ error: 'name' }, 400);
+  if (!(await slugFree(env, slug))) return json({ error: 'slug' }, 409);
+  const id = 'o_' + b64u(crypto.getRandomValues(new Uint8Array(9))), code = b64u(crypto.getRandomValues(new Uint8Array(6))).replace(/[^A-Za-z0-9]/g, 'x');
+  const dom = String(u.email.split('@')[1] || '').toLowerCase(), freeMail = /^(gmail|googlemail|hotmail|outlook|live|yahoo|icloud|me|proton(mail)?|msn|aol)\./.test(dom);
+  const t = now_(), mk = await freeMKey(env, id, mKey(u.username || u.email));
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO orgs(id,slug,name,owner,brand,seats,trial_until,code,domain,auto_join,created) VALUES(?,?,?,?,?,?,?,?,?,0,?)').bind(id, slug, name, u.id, JSON.stringify(orgBrand(b.brand || {})), 5, t + ORG_TRIAL_DAYS * 864e5, code, freeMail ? '' : dom, t),
+    env.DB.prepare("INSERT INTO org_members(org,mkey,uid,email,role,status,data,created,joined) VALUES(?,?,?,?,'owner','active',?,?,?)").bind(id, mk, u.id, u.email, JSON.stringify(memberData({ name: u.name })), t, t)]);
+  return await orgGet(req, env);
+}
+async function orgUpdate(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  const x = await myOrg(env, u); if (!isOrgAdmin(x)) return json({ error: 'forbidden' }, 403);
+  const t = await req.text(); if (t.length > 700000) return json({ error: 'too_large' }, 413);
+  let b; try { b = JSON.parse(t); } catch (e) { return json({ error: 'bad_json' }, 400); }
+  const name = b.name != null ? clip(b.name, 80) : x.o.name;
+  let slug = x.o.slug;
+  if (b.slug != null && String(b.slug).toLowerCase() !== x.o.slug) { slug = String(b.slug).trim().toLowerCase(); if (!(await slugFree(env, slug, x.o.id))) return json({ error: 'slug' }, 409); }
+  const brand = b.brand ? JSON.stringify(orgBrand(b.brand)) : x.o.brand;
+  const dom = b.domain != null ? (String(b.domain).trim().toLowerCase().replace(/^@/, '').match(/^[a-z0-9.-]+\.[a-z]{2,}$/) || [''])[0] : x.o.domain;
+  const aj = b.auto_join != null ? (b.auto_join ? 1 : 0) : x.o.auto_join;
+  await env.DB.prepare('UPDATE orgs SET name=?, slug=?, brand=?, domain=?, auto_join=? WHERE id=?').bind(name || x.o.name, slug, brand, dom || '', aj, x.o.id).run();
+  return await orgGet(req, env);
+}
+function inviteMail(org, inviter, link, name){
+  const e = s => String(s || '').replace(/[<>&"]/g, '');
+  return `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#f6f3fb;padding:28px"><div style="max-width:480px;margin:auto;background:#fff;border-radius:16px;padding:28px;border:1px solid #e6def3">
+    <div style="font-size:22px;font-weight:700;color:#4B2AAE;margin-bottom:6px">نُبذة</div>
+    <p style="color:#2A2038;font-size:15px">أهلًا${name ? ' ' + e(name) : ''}، ${e(inviter)} أضافك لفريق <b>${e(org)}</b> في نُبذة.</p>
+    <p style="color:#2A2038;font-size:14px">سجّل دخولك بنفس هذا الإيميل، وتطلع لك بطاقة أعمال وصفحة بهوية الشركة، وتقدر تعدّل اسمك ومسماك ورقمك.</p>
+    <a href="${e(link)}" style="display:inline-block;background:#4B2AAE;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px">انضم للفريق</a>
+    <p style="color:#756680;font-size:12px;margin-top:16px">إذا ما تعرف الجهة، تجاهل الرسالة.</p></div></div>`;
+}
+async function orgInvite(req, env, ctx){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  const x = await myOrg(env, u); if (!isOrgAdmin(x)) return json({ error: 'forbidden' }, 403);
+  if (orgState(x.o) === 'expired') return json({ error: 'expired' }, 402);
+  const b = await req.json().catch(() => ({}));
+  const list = (Array.isArray(b.people) ? b.people : []).slice(0, 200).map(p => ({ email: clip(p && p.email, 120).toLowerCase(), d: memberData(p) })).filter(p => EMAIL_RE.test(p.email));
+  if (!list.length) return json({ error: 'empty' }, 400);
+  let used = await seatsUsed(env, x.o.id); const added = [], skipped = [];
+  for (const p of list) {
+    const ex = await env.DB.prepare('SELECT mkey,status FROM org_members WHERE org=? AND email=?').bind(x.o.id, p.email).first();
+    if (ex && ex.status !== 'removed') { skipped.push({ email: p.email, why: 'exists' }); continue; }
+    if (used >= x.o.seats) { skipped.push({ email: p.email, why: 'seats' }); continue; }
+    // الموظف عنده حساب في شركة ثانية؟
+    const other = await env.DB.prepare("SELECT 1 FROM org_members WHERE email=? AND org!=? AND status IN ('active','invited','pending')").bind(p.email, x.o.id).first();
+    if (other) { skipped.push({ email: p.email, why: 'other_org' }); continue; }
+    const acc = await env.DB.prepare('SELECT id,name FROM users WHERE email=?').bind(p.email).first();
+    if (!p.d.name && acc) p.d.name = clip(acc.name, 80);
+    const t = now_();
+    if (ex) await env.DB.prepare("UPDATE org_members SET uid=NULL, role='member', status='invited', data=?, created=?, joined=NULL WHERE org=? AND mkey=?").bind(JSON.stringify(p.d), t, x.o.id, ex.mkey).run();
+    else await env.DB.prepare("INSERT INTO org_members(org,mkey,uid,email,role,status,data,created) VALUES(?,?,NULL,?,'member','invited',?,?)").bind(x.o.id, await freeMKey(env, x.o.id, mKey(p.email)), p.email, JSON.stringify(p.d), t).run();
+    used++; added.push(p.email);
+    if (env.RESEND_API_KEY && b.send !== false) ctx.waitUntil(fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: env.MAIL_FROM || 'نُبذة <no-reply@nubthah.com>', to: [p.email], subject: `انضم لفريق ${x.o.name} في نُبذة`, html: inviteMail(x.o.name, u.name || x.o.name, 'https://nubthah.com/join/' + x.o.code, p.d.name),
+        text: `${u.name || x.o.name} أضافك لفريق ${x.o.name} في نُبذة. انضم من هنا: https://nubthah.com/join/${x.o.code}` }) }).catch(() => {}));
+  }
+  const r = await orgGet(req, env); const d = await r.json();
+  return json({ ...d, added, skipped });
+}
+async function orgMember(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  const x = await myOrg(env, u); if (!x || x.m.status !== 'active') return json({ error: 'forbidden' }, 403);
+  const b = await req.json().catch(() => ({}));
+  const key = String(b.key || x.m.mkey);
+  const self = key === x.m.mkey, admin = isOrgAdmin(x);
+  if (!self && !admin) return json({ error: 'forbidden' }, 403);
+  const m = await env.DB.prepare("SELECT * FROM org_members WHERE org=? AND mkey=? AND status!='removed'").bind(x.o.id, key).first(); if (!m) return json({ error: 'not_found' }, 404);
+  let d = {}; try { d = JSON.parse(m.data || '{}'); } catch (e) {}
+  const nd = memberData({ ...d, ...(b.data || {}) });
+  let role = m.role, status = m.status;
+  if (admin && !self && b.role && /^(admin|member)$/.test(b.role) && m.role !== 'owner') role = b.role;
+  if (admin && b.approve && m.status === 'pending') { if ((await seatsUsed(env, x.o.id)) >= x.o.seats) return json({ error: 'seats' }, 402); status = 'active'; }
+  await env.DB.prepare('UPDATE org_members SET data=?, role=?, status=?, joined=COALESCE(joined, CASE WHEN ?=\'active\' THEN ? END) WHERE org=? AND mkey=?').bind(JSON.stringify(nd), role, status, status, now_(), x.o.id, key).run();
+  return await orgGet(req, env);
+}
+async function orgRemove(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  const x = await myOrg(env, u); if (!x) return json({ error: 'forbidden' }, 403);
+  const b = await req.json().catch(() => ({}));
+  const key = String(b.key || '');
+  const leaving = !key || key === x.m.mkey;
+  if (leaving) { if (x.m.role === 'owner') return json({ error: 'owner' }, 400); }
+  else if (!isOrgAdmin(x)) return json({ error: 'forbidden' }, 403);
+  const k = leaving ? x.m.mkey : key;
+  const m = await env.DB.prepare('SELECT role FROM org_members WHERE org=? AND mkey=?').bind(x.o.id, k).first();
+  if (!m || m.role === 'owner') return json({ error: 'owner' }, 400);
+  // ما نحذف السجل: الرابط يتحوّل لصفحة الشركة، وجهات التواصل تبقى للشركة
+  await env.DB.prepare("UPDATE org_members SET status='removed', uid=NULL WHERE org=? AND mkey=?").bind(x.o.id, k).run();
+  return leaving ? json({ ok: true, org: null }) : await orgGet(req, env);
+}
+async function orgJoin(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  const b = await req.json().catch(() => ({}));
+  const o = await env.DB.prepare('SELECT * FROM orgs WHERE code=?').bind(String(b.code || '').slice(0, 20)).first(); if (!o) return json({ error: 'not_found' }, 404);
+  const cur = await myOrg(env, u);
+  if (cur && cur.o.id !== o.id) return json({ error: 'other_org', org: cur.o.name }, 409);
+  if (cur && cur.o.id === o.id) return json({ ok: true, status: cur.m.status, org: { name: o.name, slug: o.slug } });
+  if (orgState(o) === 'expired') return json({ error: 'expired' }, 402);
+  const dom = String(u.email.split('@')[1] || '').toLowerCase(), auto = o.auto_join && o.domain && dom === o.domain;
+  const used = await seatsUsed(env, o.id);
+  const status = auto && used < o.seats ? 'active' : 'pending';
+  const ex = await env.DB.prepare('SELECT mkey FROM org_members WHERE org=? AND email=?').bind(o.id, u.email).first();
+  const d = JSON.stringify(memberData({ name: u.name })), t = now_();
+  if (ex) await env.DB.prepare("UPDATE org_members SET uid=?, role='member', status=?, data=?, created=?, joined=? WHERE org=? AND mkey=?").bind(u.id, status, d, t, status === 'active' ? t : null, o.id, ex.mkey).run();
+  else await env.DB.prepare("INSERT INTO org_members(org,mkey,uid,email,role,status,data,created,joined) VALUES(?,?,?,?,'member',?,?,?,?)").bind(o.id, await freeMKey(env, o.id, mKey(u.username || u.email)), u.id, u.email, status, d, t, status === 'active' ? t : null).run();
+  return json({ ok: true, status, org: { name: o.name, slug: o.slug } });
+}
+async function orgJoinInfo(req, env){
+  await ensureSchema(env);
+  const o = await env.DB.prepare('SELECT * FROM orgs WHERE code=?').bind(String(new URL(req.url).searchParams.get('c') || '').slice(0, 20)).first();
+  if (!o) return json({ error: 'not_found' }, 404);
+  const p = orgPub(o); return json({ name: p.name, slug: p.slug, logo: p.brand.logo, color: p.brand.color, domain: o.auto_join ? o.domain : '' });
+}
+async function orgContacts(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  const x = await myOrg(env, u); if (!isOrgAdmin(x)) return json({ error: 'forbidden' }, 403);
+  const r = await env.DB.prepare('SELECT id,mkey,data,created FROM contacts WHERE org=? ORDER BY created DESC LIMIT 500').bind(x.o.id).all();
+  return json({ items: (r.results || []).map(c => { let d = {}; try { d = JSON.parse(c.data); } catch (e) {} return { id: c.id, key: c.mkey, ...d, created: c.created }; }) });
+}
+// واجهة الموقع لصفحات الشركات: أثناء المعاينة نستخدم /v2 (فيها ميزة الشركات)، وبعد اعتمادها تصير الرئيسية
+async function appShell(req, env){
+  try { const r = await env.ASSETS.fetch(new Request(new URL('/v2', req.url))); if (r.ok) { const t = await r.text(); if (t.includes('NB_ORG')) return t; } } catch (e) {}
+  return (await env.ASSETS.fetch(new Request(new URL('/', req.url)))).text();
+}
+/* صفحات الشركة العامة: nubthah.com/slug و nubthah.com/slug/موظف */
+async function orgPage(req, env, ctx, slug, key){
+  const o = await env.DB.prepare('SELECT * FROM orgs WHERE slug=?').bind(slug.toLowerCase()).first();
+  if (!o) return null;
+  const op = orgPub(o), live = orgLive(o);
+  const pubOrg = { slug: op.slug, name: op.name, brand: op.brand, live, link: 'https://nubthah.com/' + op.slug };
+  let payload;
+  if (key) {
+    const m = await env.DB.prepare('SELECT * FROM org_members WHERE org=? AND mkey=?').bind(o.id, key.toLowerCase()).first();
+    if (!m || m.status === 'removed' || m.status === 'pending' || !live) return Response.redirect('https://nubthah.com/' + o.slug, 302);
+    const mm = memberOut(m); let cv = null, email = m.email;
+    if (m.uid) {
+      const acc = await env.DB.prepare('SELECT email FROM users WHERE id=?').bind(m.uid).first(); if (acc) email = acc.email;
+      if (mm.showCv) { const c = await env.DB.prepare('SELECT data,docs FROM cvs WHERE uid=?').bind(m.uid).first(); if (c && c.data) { try { cv = cleanPubData(JSON.parse(c.data), []).data; } catch (e) {} } }
+      if (!mm.photo) { const c = cv || await env.DB.prepare('SELECT data FROM cvs WHERE uid=?').bind(m.uid).first().then(r => { try { return r && JSON.parse(r.data); } catch (e) { return null; } }); const ph = c && c.p && c.p.photo; if (typeof ph === 'string' && /^data:image\/(png|jpe?g|webp);base64,/.test(ph) && ph.length < 300000) mm.photo = ph; }
+    }
+    payload = { org: pubOrg, member: { key: mm.key, name: mm.name, title: mm.title, dept: mm.dept, phone: mm.phone, mobile: mm.mobile, email, linkedin: mm.linkedin, photo: mm.photo }, cv, link: pubOrg.link + '/' + mm.key };
+    countView(env, 'm:' + o.id + ':' + m.mkey, new URL(req.url).searchParams.get('s') === 'qr', ctx);
+  } else {
+    const r = live ? await env.DB.prepare("SELECT mkey,data FROM org_members WHERE org=? AND status='active' ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created LIMIT 300").bind(o.id).all() : { results: [] };
+    payload = { org: pubOrg, team: (r.results || []).map(m => { const d = memberOut(m); return { key: d.key, name: d.name, title: d.title, dept: d.dept, photo: d.photo }; }).filter(m => m.name), link: pubOrg.link };
+    countView(env, 'o:' + o.id, new URL(req.url).searchParams.get('s') === 'qr', ctx);
+  }
+  let html = await appShell(req, env);
+  const inj = '<script>window.NB_ORG=' + JSON.stringify(payload).replace(/</g, '\\u003c') + ';</script>';
+  html = html.replace('<script>window.NUBTHAH_API', inj + '<script>window.NUBTHAH_API');
+  return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+async function orgPv(env, ctx, org, key, col){
+  const o = await env.DB.prepare('SELECT id FROM orgs WHERE slug=?').bind(String(org).toLowerCase()).first(); if (!o) return false;
+  const m = await env.DB.prepare("SELECT mkey FROM org_members WHERE org=? AND mkey=? AND status='active'").bind(o.id, String(key).toLowerCase()).first(); if (!m) return false;
+  const day = new Date().toISOString().slice(0, 10);
+  ctx.waitUntil(env.DB.prepare(`INSERT INTO views(uid,day,views,scans,${col}) VALUES(?,?,0,0,1) ON CONFLICT(uid,day) DO UPDATE SET ${col}=COALESCE(${col},0)+1`).bind('m:' + o.id + ':' + m.mkey, day).run().catch(() => {}));
+  return true;
+}
+// «شارك بياناتك معي» من صفحة موظف: توصل للموظف، وتنحفظ للشركة
+async function orgConnect(env, ctx, c, org, key){
+  const o = await env.DB.prepare('SELECT id,name FROM orgs WHERE slug=?').bind(String(org).toLowerCase()).first(); if (!o) return null;
+  const m = await env.DB.prepare("SELECT * FROM org_members WHERE org=? AND mkey=? AND status='active'").bind(o.id, String(key).toLowerCase()).first(); if (!m) return null;
+  const id = crypto.randomUUID();
+  await env.DB.prepare('INSERT INTO contacts(id,uid,data,created,seen,org,mkey) VALUES(?,?,?,?,0,?,?)').bind(id, m.uid || ('m:' + o.id + ':' + m.mkey), JSON.stringify(c), now_(), o.id, m.mkey).run();
+  let to = m.email, name = ''; try { name = JSON.parse(m.data || '{}').name || ''; } catch (e) {}
+  if (m.uid) { const a = await env.DB.prepare('SELECT email FROM users WHERE id=?').bind(m.uid).first(); if (a) to = a.email; }
+  if (env.RESEND_API_KEY && to) ctx.waitUntil(fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || 'نُبذة <no-reply@nubthah.com>', to: [to], subject: `${c.name} شاركك بياناته عبر نُبذة`, html: connectMail(name, c, 'nubthah.com/' + org + '/' + m.mkey), text: `${c.name} شاركك بياناته عبر صفحتك في نُبذة.` }) }).catch(() => {}));
+  return id;
+}
+/* اشتراك الشركة: StreamPay برابط دفع (عدد المقاعد × سعر المقعد) */
+async function orgProduct(env){
+  if (env.STREAM_PRODUCT_TEAM) return env.STREAM_PRODUCT_TEAM;
+  const ck = 'stream_team:' + (await sha(env.STREAM_API_KEY)).slice(0, 10);
+  const c = await kvGet(env, ck); if (c) return c;
+  const r = await stream(env, '/api/v2/products?page=1&limit=100&active=true'); if (!r.ok) return null;
+  const price = p => numOf(p.price) ?? numOf(p.amount) ?? numOf(p.unit_amount) ?? numOf((p.prices || [])[0]);
+  const hit = listOf(r.j).find(p => p && p.id && /شركات|فريق|team|business/i.test(p.name || '') && price(p) === ORG_SEAT_PRICE);
+  if (!hit) return null;
+  await kvPut(env, ck, hit.id); return hit.id;
+}
+async function orgPay(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'login' }, 401);
+  await ensureSchema(env);
+  const x = await myOrg(env, u); if (!isOrgAdmin(x)) return json({ error: 'forbidden' }, 403);
+  const b = await req.json().catch(() => ({}));
+  const used = await seatsUsed(env, x.o.id);
+  const seats = Math.min(ORG_MAX_SEATS, Math.max(ORG_MIN_SEATS, used, parseInt(b.seats, 10) || 0));
+  if (!env.STREAM_API_KEY) return json({ error: 'manual', seats }, 503);
+  let pid = null; try { pid = await orgProduct(env); } catch (e) {}
+  if (!pid) return json({ error: 'manual', seats }, 503);
+  const id = b64u(crypto.getRandomValues(new Uint8Array(9))).replace(/[^A-Za-z0-9]/g, 'x');
+  let oc = null; try { oc = await consumerFor(env, u); } catch (e) {}
+  const mk = oc => stream(env, '/api/v2/payment_links', { method: 'POST', body: JSON.stringify({
+    name: 'نُبذة للشركات', description: `اشتراك ${x.o.name} الشهري: ${seats} موظف`, items: [{ product_id: pid, quantity: seats }], currency: 'SAR', max_number_of_payments: 1,
+    ...(oc ? { organization_consumer_id: oc } : { contact_information_type: 'EMAIL' }),
+    success_redirect_url: 'https://nubthah.com/?paid=' + id + '#home/team', failure_redirect_url: 'https://nubthah.com/?paid=' + id + '&f=1#home/team',
+    custom_metadata: { order: id, uid: u.id, org: x.o.id } }) });
+  let r = await mk(oc); if (oc && !(r.ok && r.d && r.d.url)) r = await mk(null);
+  if (!r.ok || !r.d || !r.d.url || !r.d.id) { console.error('org pay link', r.status, (r.t || '').slice(0, 300)); return json({ error: 'ما قدرنا نفتح الدفع، جرّب بعد شوي' }, 502); }
+  await env.DB.prepare("INSERT INTO orders(id,uid,link,status,created,org,seats) VALUES(?,?,?,'pending',?,?,?)").bind(id, u.id, r.d.id, now_(), x.o.id, seats).run();
+  return json({ url: r.d.url, order: id });
+}
+async function grantOrg(env, orgId, seats, payId, subId){
+  if (payId) { const seen = await kvGet(env, 'pay:' + payId); if (seen) return false; }
+  const o = await env.DB.prepare('SELECT paid_until,seats FROM orgs WHERE id=?').bind(orgId).first(); if (!o) return false;
+  const until = Math.max(o.paid_until || 0, now_()) + PERIOD;
+  await env.DB.prepare('UPDATE orgs SET paid_until=?, seats=?, sub_id=COALESCE(?, sub_id), sub_status=\'active\' WHERE id=?').bind(until, Math.max(seats || 0, ORG_MIN_SEATS), subId || null, orgId).run();
+  if (payId) await kvPut(env, 'pay:' + payId, 'org:' + orgId);
+  return true;
+}
+/* لوحة ريان: الشركات، وتعديل المقاعد والمدة يدويًا */
+async function adminOrgs(req, env){
+  const u = await sessionUser(req, env); if (!isAdmin(env, u)) return json({ error: 'forbidden' }, 403);
+  await ensureSchema(env);
+  if (req.method === 'POST') {
+    const b = await req.json().catch(() => ({}));
+    const o = await env.DB.prepare('SELECT * FROM orgs WHERE id=?').bind(String(b.id || '')).first(); if (!o) return json({ error: 'not_found' }, 404);
+    const seats = b.seats != null ? Math.min(ORG_MAX_SEATS, Math.max(1, parseInt(b.seats, 10) || o.seats)) : o.seats;
+    const until = b.days != null ? Math.max(now_(), o.paid_until || 0) + Math.min(400, Math.max(0, +b.days || 0)) * 864e5 : o.paid_until;
+    await env.DB.prepare('UPDATE orgs SET seats=?, paid_until=? WHERE id=?').bind(seats, until, o.id).run();
+  }
+  const r = await env.DB.prepare("SELECT o.*, (SELECT COUNT(*) FROM org_members m WHERE m.org=o.id AND m.status IN ('active','invited')) used, (SELECT email FROM users WHERE id=o.owner) owner_email FROM orgs o ORDER BY created DESC LIMIT 200").all();
+  return json({ items: (r.results || []).map(o => ({ id: o.id, slug: o.slug, name: o.name, owner: o.owner_email, seats: o.seats, used: o.used, state: orgState(o), trial_until: o.trial_until, paid_until: o.paid_until, created: o.created })) });
+}
+
 /* ---------- الدفع: StreamPay (منظمة نُبذة المستقلة) ---------- */
 const STREAM = 'https://stream-app-service.streampay.sa';
 const PRO_PRICE = 29, PERIOD = 31 * 864e5;
@@ -720,6 +1041,8 @@ async function settlePayment(env, payId, orderHint){
   const oid = orderHint || deepFind(x, ['order']);
   if (oid) o = await env.DB.prepare('SELECT * FROM orders WHERE id=?').bind(oid).first();
   if (o && !(findStr(x, o.link) || findStr(x, o.id))) o = null; // الدفعة لازم تخص نفس الطلب
+  if (o && o.org) { await grantOrg(env, o.org, o.seats, payId, subId); if (o.status !== 'paid') await env.DB.prepare("UPDATE orders SET status='paid', paid=?, pay_id=? WHERE id=?").bind(Date.now(), payId, o.id).run(); return o.uid; }
+  if (!o && subId) { const og = await env.DB.prepare('SELECT id,seats FROM orgs WHERE sub_id=?').bind(subId).first(); if (og) { await grantOrg(env, og.id, og.seats, payId, subId); return 'org'; } }
   let uid = o && o.uid;
   if (!uid && subId) { const u = await env.DB.prepare('SELECT id FROM users WHERE sub_id=?').bind(subId).first(); uid = u && u.id; }
   if (!uid) { const c = deepFind(x, ['organization_consumer_id', 'consumer_id']); if (c) { const u = await env.DB.prepare("SELECT id FROM users WHERE spc LIKE '%:' || ?").bind(c).first(); uid = u && u.id; } }
@@ -809,6 +1132,10 @@ async function payWebhook(req, env){
       if (!subId) return json({ ok: true });
       // الحالة من البوابة نفسها
       const r = await stream(env, '/api/v2/subscriptions/' + encodeURIComponent(subId)); const st = String((r.d && r.d.status) || '').toUpperCase();
+      const og = await env.DB.prepare('SELECT id,seats FROM orgs WHERE sub_id=?').bind(subId).first();
+      if (og) { const cancelAt0 = r.d && (r.d.cancel_at_period_end || r.d.cancel_at); await env.DB.prepare('UPDATE orgs SET sub_status=? WHERE id=?').bind(st === 'ACTIVE' ? (cancelAt0 ? 'canceling' : 'active') : st === 'CANCELED' ? 'canceled' : 'inactive', og.id).run();
+        if ((ev === 'INVOICE_COMPLETED' || ev === 'CYCLE_RENEWED_SUCCESSFULLY') && st === 'ACTIVE') await grantOrg(env, og.id, og.seats, 'ev:' + ev + ':' + (eid || (subId + ':' + new Date().toISOString().slice(0, 10))), subId);
+        return json({ ok: true, org: true }); }
       let u = await env.DB.prepare('SELECT id FROM users WHERE sub_id=?').bind(subId).first();
       if (!u && r.ok) { // أول مرة نشوف الاشتراك: نربطه بصاحبه عن طريق العميل أو الطلب
         const c = deepFind(r.d, ['organization_consumer_id', 'consumer_id']), oid = deepFind(r.d, ['order']);
@@ -869,6 +1196,17 @@ async function route(req, env, ctx){
         if (p === '/api/pay/check' && m === 'POST') return await payCheck(req, env);
         if (p === '/api/pay/cancel' && m === 'POST') return await payCancel(req, env, false);
         if (p === '/api/pay/resume' && m === 'POST') return await payCancel(req, env, true);
+        if (p === '/api/org' && m === 'GET') return await orgGet(req, env);
+        if (p === '/api/org/join' && m === 'GET') return await orgJoinInfo(req, env);
+        if (p === '/api/org/contacts' && m === 'GET') return await orgContacts(req, env);
+        if (p === '/api/admin/orgs') return await adminOrgs(req, env);
+        if (p === '/api/org/create' && m === 'POST') return await orgCreate(req, env);
+        if (p === '/api/org/update' && m === 'POST') return await orgUpdate(req, env);
+        if (p === '/api/org/invite' && m === 'POST') return await orgInvite(req, env, ctx);
+        if (p === '/api/org/member' && m === 'POST') return await orgMember(req, env);
+        if (p === '/api/org/remove' && m === 'POST') return await orgRemove(req, env);
+        if (p === '/api/org/join' && m === 'POST') return await orgJoin(req, env);
+        if (p === '/api/org/pay' && m === 'POST') return await orgPay(req, env);
         if (p === '/api/cv' && m === 'GET') return await cvGet(req, env);
         if (p === '/api/cv' && m === 'PUT') return await cvPut(req, env);
         if (m !== 'POST') return json({ error: 'method_not_allowed' }, 405);
@@ -899,8 +1237,11 @@ async function servePage(req, env, ctx, p){
     if (req.method === 'GET' && env.DB) {
       let mm = p.match(/^\/(?:cv|c)\/([a-z0-9]{5,12})\/?$/i);
       if (mm) return publicPage(req, env, ctx, mm[1], false);
+      if (/^\/join\/[A-Za-z0-9]{4,20}\/?$/.test(p)) return new Response(await appShell(req, env), { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+      mm = p.match(/^\/([a-z][a-z0-9-]{2,29})\/([a-z][a-z0-9-]{0,40})\/?$/i);
+      if (mm && !RESERVED.has(mm[1].toLowerCase())) { await ensureSchema(env); const r = await orgPage(req, env, ctx, mm[1], mm[2]); if (r) return r; }
       mm = p.match(/^\/([a-z][a-z0-9_-]{2,29})\/?$/i);
-      if (mm && !RESERVED.has(mm[1].toLowerCase())) return publicPage(req, env, ctx, mm[1], true);
+      if (mm && !RESERVED.has(mm[1].toLowerCase())) { await ensureSchema(env); const r = await orgPage(req, env, ctx, mm[1], null); if (r) return r; return publicPage(req, env, ctx, mm[1], true); }
     }
     return env.ASSETS.fetch(req);
 }
