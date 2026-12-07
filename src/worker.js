@@ -152,7 +152,7 @@ function ensureSchema(env){
   return schemaReady;
 }
 // رقم نسخة الجداول: إذا تطابق نتخطى إنشاء الجداول (أسرع بكثير عند تشغيل السيرفر)، ولو أضفنا جدول أو عمود نزيد الرقم
-const SCHEMA_V = '8';
+const SCHEMA_V = '9';
 function migrate(env){
   return env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, picture TEXT, via TEXT, plan TEXT DEFAULT 'free', ai_used INTEGER DEFAULT 0, created INTEGER)`),
@@ -169,7 +169,10 @@ function migrate(env){
     // أعمدة جديدة (تُتجاهل لو موجودة)
     for (const q of ['ALTER TABLE users ADD COLUMN username TEXT', 'ALTER TABLE users ADD COLUMN pub TEXT', 'ALTER TABLE cvs ADD COLUMN meta TEXT',
       'ALTER TABLE users ADD COLUMN pro_until INTEGER', 'ALTER TABLE users ADD COLUMN sub_id TEXT', 'ALTER TABLE users ADD COLUMN sub_status TEXT', 'ALTER TABLE users ADD COLUMN spc TEXT',
-      'CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, uid TEXT, link TEXT, status TEXT, created INTEGER, paid INTEGER, pay_id TEXT)'])
+      'CREATE TABLE IF NOT EXISTS orders(id TEXT PRIMARY KEY, uid TEXT, link TEXT, status TEXT, created INTEGER, paid INTEGER, pay_id TEXT)',
+      'CREATE TABLE IF NOT EXISTS contacts(id TEXT PRIMARY KEY, uid TEXT, data TEXT, created INTEGER, seen INTEGER DEFAULT 0)',
+      'CREATE INDEX IF NOT EXISTS contacts_uid ON contacts(uid, created)',
+      'ALTER TABLE views ADD COLUMN pdfs INTEGER DEFAULT 0', 'ALTER TABLE views ADD COLUMN saves INTEGER DEFAULT 0', 'ALTER TABLE views ADD COLUMN clicks INTEGER DEFAULT 0'])
       await env.DB.prepare(q).run().catch(() => {});
     await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)').run().catch(() => {});
     await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_pub ON users(pub)').run().catch(() => {});
@@ -230,7 +233,7 @@ async function upsertUser(env, u){
   return { id, email: u.email, name: u.name || '', picture: u.picture || '', via: u.via, plan: 'free', ai_used: 0, _new: true };
 }
 const pub = u => u && ({ id: u.id, email: u.email, name: u.name, picture: u.picture, via: u.via, plan: u.plan || 'free', ai_used: u.ai_used || 0, username: u.username || '', pub: u.pub || '',
-  pro_until: u.pro_until || null, sub: u.sub_id ? (u.sub_status || 'active') : null, team: !!u.team, link: 'https://nubthah.com/' + (u.plan === 'pro' && u.username ? u.username : 'cv/' + (u.pub || '')) });
+  pro_until: u.pro_until || null, sub: u.sub_id ? (u.sub_status || 'active') : null, team: !!u.team, link: 'https://nubthah.com/' + (u.username ? u.username : 'cv/' + (u.pub || '')) });
 async function ensurePub(env, u){
   if (!u || u.pub) return u;
   for (let i = 0; i < 5; i++) {
@@ -367,11 +370,10 @@ async function adminStats(req, env){
 }
 
 /* ---------- الرابط الشخصي + الصفحة العامة + الإحصائيات ---------- */
-const RESERVED = new Set('api img og cv c home build admin www mail about privacy terms pricing login signup logout dashboard settings help support info nubthah profile u app static assets index favicon robots sitemap'.split(' '));
+const RESERVED = new Set('api img og cv c home build admin www mail about privacy terms pricing login signup logout dashboard settings help support info nubthah profile u app static assets index favicon robots sitemap templates connect inbox'.split(' '));
 const isPro = u => u && u.plan === 'pro';
 async function setUsername(req, env){
   const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
-  if (!isPro(u)) return json({ error: 'upgrade_required' }, 402);
   const { username = '' } = await req.json().catch(() => ({}));
   const n = String(username).trim().toLowerCase();
   if (!/^[a-z][a-z0-9_-]{2,29}$/.test(n)) return json({ error: 'bad_username' }, 400);
@@ -387,9 +389,11 @@ function countView(env, uid, scan, ctx){
 async function stats(req, env){
   const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
   const since = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10);
-  const r = await env.DB.prepare('SELECT day,views,scans FROM views WHERE uid=? AND day>=? ORDER BY day').bind(u.id, since).all();
-  const rows = r.results || [], tot = rows.reduce((a, x) => ({ views: a.views + x.views, scans: a.scans + x.scans }), { views: 0, scans: 0 });
-  return json({ days: rows, ...tot, pro: isPro(u) });
+  await ensureSchema(env);
+  const r = await env.DB.prepare('SELECT day,views,scans,pdfs,saves,clicks FROM views WHERE uid=? AND day>=? ORDER BY day').bind(u.id, since).all();
+  const rows = r.results || [], tot = rows.reduce((a, x) => ({ views: a.views + (x.views || 0), scans: a.scans + (x.scans || 0), pdfs: a.pdfs + (x.pdfs || 0), saves: a.saves + (x.saves || 0), clicks: a.clicks + (x.clicks || 0) }), { views: 0, scans: 0, pdfs: 0, saves: 0, clicks: 0 });
+  const inbox = await env.DB.prepare('SELECT COUNT(*) n, SUM(seen=0) unseen FROM contacts WHERE uid=?').bind(u.id).first().catch(() => null);
+  return json({ days: rows, ...tot, contacts: (inbox && inbox.n) || 0, unseen: (inbox && inbox.unseen) || 0, pro: isPro(u) });
 }
 /* تنظيف بيانات الصفحة العامة: أي قيمة تدخل في ستايل أو رابط أو صورة لازم تكون من الشكل المتوقع، عشان ما أحد يحقن كود في صفحته ويضر زوّارها */
 function cleanPubData(d, docs){
@@ -408,6 +412,8 @@ function cleanPubData(d, docs){
   const out={p,summary:txt(d.summary),links:(Array.isArray(d.links)?d.links:[]).filter(l=>l&&typeof l==='object').map(l=>({t:txt(l.t).slice(0,40),u:txt(l.u).slice(0,300)})),
     extra:(Array.isArray(d.extra)?d.extra:[]).filter(e=>e&&typeof e==='object').map(e=>({k:txt(e.k).slice(0,60),v:txt(e.v).slice(0,300)})),secs,
     tpl:S_(d.tpl,/^(ats|modern|aca|eu)$/,'modern'),color:S_(d.color,/^#[0-9a-f]{3,8}$/i,'#6b3fd4'),dir:S_(d.dir,/^(rtl|ltr)$/,'rtl'),card:S_(d.card,/^[a-z0-9]{1,16}$/,'noir'),font:S_(d.font,/^[a-z0-9]{0,16}$/),
+    pg:(()=>{const g=d.pg&&typeof d.pg==='object'?d.pg:{};return {mode:S_(g.mode,/^(job|biz)$/,'job'),bio:txt(g.bio).slice(0,600),cta:txt(g.cta).slice(0,40),connect:g.connect!==false,
+      services:(Array.isArray(g.services)?g.services:[]).filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({t:txt(x.t).slice(0,80),d:txt(x.d).slice(0,300),p:txt(x.p).slice(0,40)}))}})(),
     fmt:{font:S_(f.font,/^[a-z0-9]{0,16}$/),k:num(f.k,.6,1.6,1),g:num(f.g,.6,1.6,1),head:S_(f.head,/^[a-z0-9]{0,16}$/),bul:S_(f.bul,/^[^'"\;<>{}()]{0,2}$/),photo:f.photo!==false}};
   const dc=(Array.isArray(docs)?docs:[]).filter(x=>x&&typeof x==='object').slice(0,60).map(x=>{const o={};for(const k of ['id','name','type','issuer','expiry','until','no'])if(x[k]!=null)o[k]=txt(x[k]).slice(0,200);
     if(x.file&&typeof x.file==='object'&&S_(x.file.data,FILE)&&/^(image\/(png|jpe?g|webp|gif)|application\/pdf)$/.test(String(x.file.mime)))o.file={name:txt(x.file.name).slice(0,120),mime:String(x.file.mime),data:x.file.data};
@@ -418,12 +424,12 @@ async function publicPage(req, env, ctx, key, byUsername){
   await ensureSchema(env);
   const u = await env.DB.prepare(`SELECT id,plan,username,pub FROM users WHERE ${byUsername ? 'username' : 'pub'}=?`).bind(key.toLowerCase()).first();
   let payload = null;
-  if (u && (!byUsername || isPro(u))) {
+  if (u) {
     const cv = await env.DB.prepare('SELECT data,docs FROM cvs WHERE uid=?').bind(u.id).first();
     if (cv && cv.data) {
       const d = JSON.parse(cv.data);
       let docs = []; try { docs = JSON.parse(cv.docs || '[]'); } catch (e) {}
-      payload = { ...cleanPubData(d, docs), link: 'https://nubthah.com/' + (isPro(u) && u.username ? u.username : 'cv/' + u.pub) };
+      payload = { ...cleanPubData(d, docs), link: 'https://nubthah.com/' + (u.username ? u.username : 'cv/' + u.pub), key: u.username || u.pub, pro: isPro(u) };
       countView(env, u.id, new URL(req.url).searchParams.get('s') === 'qr', ctx);
     }
   }
@@ -432,6 +438,86 @@ async function publicPage(req, env, ctx, key, byUsername){
   const inj = '<script>window.NB_PUBLIC=' + JSON.stringify(payload || { missing: true }).replace(/</g, '\\u003c') + ';</script>';
   html = html.replace('<script>window.NUBTHAH_API', inj + '<script>window.NUBTHAH_API');
   return new Response(html, { status: payload ? 200 : 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+}
+
+
+/* ---------- احجز رابطك + العداد + شارك بياناتك معي + أحداث الصفحة العامة ---------- */
+async function userByKey(env, key){
+  const k = String(key || '').trim().toLowerCase();
+  if (!/^[a-z0-9_-]{3,30}$/.test(k)) return null;
+  return env.DB.prepare('SELECT id,email,name,plan,username,pub FROM users WHERE username=? OR pub=? LIMIT 1').bind(k, k).first();
+}
+async function usernameCheck(req, env, ip){
+  if (limited(ip, 'ucheck', 300)) return json({ error: 'rate_limited' }, 429);
+  const n = String(new URL(req.url).searchParams.get('u') || '').trim().toLowerCase();
+  if (!/^[a-z][a-z0-9_-]{2,29}$/.test(n)) return json({ ok: true, available: false, reason: 'bad' });
+  if (RESERVED.has(n)) return json({ ok: true, available: false, reason: 'taken' });
+  await ensureSchema(env);
+  const r = await env.DB.prepare('SELECT 1 FROM users WHERE username=?').bind(n).first();
+  return json({ ok: true, available: !r, reason: r ? 'taken' : '' });
+}
+let countCache = null;
+async function publicCount(env){
+  if (countCache && Date.now() - countCache.t < 600e3) return json(countCache.v);
+  await ensureSchema(env);
+  const [c, u] = await env.DB.batch([env.DB.prepare('SELECT COUNT(*) n FROM cvs'), env.DB.prepare('SELECT COUNT(*) n FROM users')]);
+  const v = { cvs: (c.results[0] || {}).n || 0, users: (u.results[0] || {}).n || 0 };
+  countCache = { t: Date.now(), v }; return json(v, 200, { 'cache-control': 'public, max-age=300' });
+}
+const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>]/g, ' ').trim().slice(0, n);
+function connectMail(owner, c, link){
+  const e = s => String(s || '').replace(/[<>&"]/g, '');
+  const row = (k, v) => v ? `<tr><td style="color:#756680;padding:4px 0 4px 12px;white-space:nowrap">${k}</td><td style="color:#2A2038;padding:4px 0">${e(v)}</td></tr>` : '';
+  return `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#f6f3fb;padding:28px">
+  <div style="max-width:480px;margin:auto;background:#fff;border-radius:16px;padding:28px;border:1px solid #e6def3">
+    <div style="font-size:22px;font-weight:700;color:#4B2AAE;margin-bottom:6px">نُبذة</div>
+    <p style="color:#2A2038;font-size:15px">أهلًا ${e(owner)}، شخص زار صفحتك وشاركك بياناته:</p>
+    <table style="font-size:14px;margin:10px 0 16px">${row('الاسم', c.name)}${row('المسمى', c.title)}${row('الجهة', c.company)}${row('الجوال', c.phone)}${row('البريد', c.email)}${row('رسالته', c.note)}</table>
+    <a href="https://nubthah.com/#home/inbox" style="display:inline-block;background:#4B2AAE;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px">افتح صندوق التواصل</a>
+    <p style="color:#756680;font-size:12px;margin-top:16px">وصلتك لأن صفحتك ${e(link)} فيها زر «شارك بياناتك معي».</p>
+  </div></div>`;
+}
+async function connectPost(req, env, ctx, ip){
+  if (limited(ip, 'connect', 12)) return json({ error: 'rate_limited' }, 429);
+  const b = await req.json().catch(() => ({}));
+  const c = { name: clip(b.name, 80), title: clip(b.title, 80), company: clip(b.company, 80), phone: clip(b.phone, 30), email: clip(b.email, 120).toLowerCase(), note: clip(b.note, 500) };
+  if (!c.name || (!c.phone && !c.email)) return json({ error: 'missing' }, 400);
+  if (c.email && !EMAIL_RE.test(c.email)) return json({ error: 'bad_email' }, 400);
+  if (b.hp) return json({ ok: true });
+  await ensureSchema(env);
+  const u = await userByKey(env, b.to); if (!u) return json({ error: 'not_found' }, 404);
+  const id = crypto.randomUUID();
+  await env.DB.prepare('INSERT INTO contacts(id,uid,data,created,seen) VALUES(?,?,?,?,0)').bind(id, u.id, JSON.stringify(c), Date.now()).run();
+  bump(env, ctx, 'connect');
+  if (env.RESEND_API_KEY && u.email) ctx.waitUntil(fetch('https://api.resend.com/emails', {
+    method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.MAIL_FROM || 'نُبذة <no-reply@nubthah.com>', to: [u.email], subject: `${c.name} شاركك بياناته عبر نُبذة`, html: connectMail(u.name, c, 'nubthah.com/' + (u.username || 'cv/' + u.pub)), text: `${c.name} شاركك بياناته عبر صفحتك في نُبذة. افتح صندوق التواصل: https://nubthah.com/#home/inbox` })
+  }).catch(() => {}));
+  return json({ ok: true });
+}
+async function connectGet(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  await ensureSchema(env);
+  const r = await env.DB.prepare('SELECT id,data,created,seen FROM contacts WHERE uid=? ORDER BY created DESC LIMIT 200').bind(u.id).all();
+  const items = (r.results || []).map(x => { let d = {}; try { d = JSON.parse(x.data); } catch (e) {} return { id: x.id, ...d, created: x.created, seen: !!x.seen }; });
+  await env.DB.prepare('UPDATE contacts SET seen=1 WHERE uid=? AND seen=0').bind(u.id).run().catch(() => {});
+  return json({ items });
+}
+async function connectDel(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  const { id = '' } = await req.json().catch(() => ({}));
+  await env.DB.prepare('DELETE FROM contacts WHERE uid=? AND id=?').bind(u.id, String(id).slice(0, 60)).run();
+  return json({ ok: true });
+}
+const PV_COL = { pdf: 'pdfs', save: 'saves', click: 'clicks' };
+async function pvEvent(req, env, ctx, ip){
+  const { to = '', e = '' } = await req.json().catch(() => ({}));
+  const col = PV_COL[e]; if (!col || limited(ip, 'pv', 300)) return json({ ok: false });
+  await ensureSchema(env);
+  const u = await userByKey(env, to); if (!u) return json({ ok: false });
+  const day = new Date().toISOString().slice(0, 10);
+  ctx.waitUntil(env.DB.prepare(`INSERT INTO views(uid,day,views,scans,${col}) VALUES(?,?,0,0,1) ON CONFLICT(uid,day) DO UPDATE SET ${col}=COALESCE(${col},0)+1`).bind(u.id, day).run().catch(() => {}));
+  return json({ ok: true });
 }
 
 /* ---------- متتبع التقديمات ---------- */
@@ -765,6 +851,12 @@ async function route(req, env, ctx){
         if (p === '/api/auth/config' && m === 'GET') return json({ google: !!(env.GOOGLE_CLIENT_ID && env.DB), email: !!(env.RESEND_API_KEY && env.DB), googleClientId: env.GOOGLE_CLIENT_ID || '', db: !!env.DB, ai: !!env.ANTHROPIC_API_KEY });
         if (p === '/api/me' && m === 'GET') { const u = await ensurePub(env, await sessionUser(req, env)); return u ? json({ user: { ...pub(u), admin: isAdmin(env, u) } }) : json({ user: null }); }
         if (p === '/api/username' && m === 'POST') return await setUsername(req, env);
+        if (p === '/api/username/check' && m === 'GET') return await usernameCheck(req, env, ip);
+        if (p === '/api/count' && m === 'GET') return await publicCount(env);
+        if (p === '/api/connect' && m === 'GET') return await connectGet(req, env);
+        if (p === '/api/connect' && m === 'POST') return await connectPost(req, env, ctx, ip);
+        if (p === '/api/connect/del' && m === 'POST') return await connectDel(req, env);
+        if (p === '/api/pv' && m === 'POST') return await pvEvent(req, env, ctx, ip);
         if (p === '/api/stats' && m === 'GET') return await stats(req, env);
         if (p === '/api/admin/stats' && m === 'GET') return await adminStats(req, env);
         if (p === '/api/tracker' && m === 'GET') return await trackerGet(req, env);
