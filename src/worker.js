@@ -674,7 +674,7 @@ function orgBrand(b){
 }
 function memberData(d){
   d = d && typeof d === 'object' ? d : {};
-  const photo = typeof d.photo === 'string' && /^data:image\/(png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(d.photo) && d.photo.length <= 200000 ? d.photo : '';
+  const photo = typeof d.photo === 'string' && /^data:image\/(png|jpe?g|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(d.photo) && d.photo.length <= 200000 ? d.photo : '';
   return { name: clip(d.name, 80), title: clip(d.title, 80), dept: clip(d.dept, 60), phone: clip(d.phone, 30), mobile: clip(d.mobile, 30), linkedin: clip(d.linkedin, 160).replace(/^https?:\/\//i, ''), photo, showCv: !!d.showCv };
 }
 const orgState = o => { const t = now_(); return o.paid_until > t ? 'active' : o.trial_until > t ? 'trial' : 'expired'; };
@@ -682,7 +682,7 @@ const orgLive = o => orgState(o) !== 'expired' || (o.paid_until || o.trial_until
 function orgPub(o, extra = {}){
   let brand = {}; try { brand = orgBrand(JSON.parse(o.brand || '{}')); } catch (e) { brand = orgBrand({}); }
   return { id: o.id, slug: o.slug, name: o.name, brand, seats: o.seats, state: orgState(o), trial_until: o.trial_until || null, paid_until: o.paid_until || null,
-    sub: o.sub_id ? (o.sub_status || 'active') : null, code: o.code, domain: o.domain || '', auto_join: !!o.auto_join, price: ORG_SEAT_PRICE, min_seats: ORG_MIN_SEATS, ...extra };
+    sub: o.sub_id ? (o.sub_status || 'active') : null, demo: String(o.id).startsWith('o_demo_'), code: o.code, domain: o.domain || '', auto_join: !!o.auto_join, price: ORG_SEAT_PRICE, min_seats: ORG_MIN_SEATS, ...extra };
 }
 const mKey = s => String(s || '').toLowerCase().replace(/@.*$/, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24) || 'm';
 async function freeMKey(env, org, base){
@@ -790,7 +790,7 @@ async function orgInvite(req, env, ctx){
     if (ex) await env.DB.prepare("UPDATE org_members SET uid=NULL, role='member', status='invited', data=?, created=?, joined=NULL WHERE org=? AND mkey=?").bind(JSON.stringify(p.d), t, x.o.id, ex.mkey).run();
     else await env.DB.prepare("INSERT INTO org_members(org,mkey,uid,email,role,status,data,created) VALUES(?,?,NULL,?,'member','invited',?,?)").bind(x.o.id, await freeMKey(env, x.o.id, mKey(p.email)), p.email, JSON.stringify(p.d), t).run();
     used++; added.push(p.email);
-    if (env.RESEND_API_KEY && b.send !== false) ctx.waitUntil(fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+    if (env.RESEND_API_KEY && b.send !== false && !/\.example$/i.test(p.email)) ctx.waitUntil(fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
       body: JSON.stringify({ from: env.MAIL_FROM || 'نُبذة <no-reply@nubthah.com>', to: [p.email], subject: `انضم لفريق ${x.o.name} في نُبذة`, html: inviteMail(x.o.name, u.name || x.o.name, 'https://nubthah.com/join/' + x.o.code, p.d.name),
         text: `${u.name || x.o.name} أضافك لفريق ${x.o.name} في نُبذة. انضم من هنا: https://nubthah.com/join/${x.o.code}` }) }).catch(() => {}));
   }
@@ -871,7 +871,7 @@ async function orgPage(req, env, ctx, slug, key){
   const o = await env.DB.prepare('SELECT * FROM orgs WHERE slug=?').bind(slug.toLowerCase()).first();
   if (!o) return null;
   const op = orgPub(o), live = orgLive(o);
-  const pubOrg = { slug: op.slug, name: op.name, brand: op.brand, live, link: 'https://nubthah.com/' + op.slug };
+  const pubOrg = { slug: op.slug, name: op.name, brand: op.brand, live, demo: op.demo, link: 'https://nubthah.com/' + op.slug };
   let payload;
   if (key) {
     const m = await env.DB.prepare('SELECT * FROM org_members WHERE org=? AND mkey=?').bind(o.id, key.toLowerCase()).first();
@@ -885,13 +885,14 @@ async function orgPage(req, env, ctx, slug, key){
     payload = { org: pubOrg, member: { key: mm.key, name: mm.name, title: mm.title, dept: mm.dept, phone: mm.phone, mobile: mm.mobile, email, linkedin: mm.linkedin, photo: mm.photo }, cv, link: pubOrg.link + '/' + mm.key };
     countView(env, 'm:' + o.id + ':' + m.mkey, new URL(req.url).searchParams.get('s') === 'qr', ctx);
   } else {
-    const r = live ? await env.DB.prepare("SELECT mkey,data FROM org_members WHERE org=? AND status='active' ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created LIMIT 300").bind(o.id).all() : { results: [] };
+    const r = live ? await env.DB.prepare("SELECT mkey,data FROM org_members WHERE org=? AND status='active'" + (op.demo ? ' AND uid IS NULL' : '') + " ORDER BY CASE role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 ELSE 2 END, created LIMIT 300").bind(o.id).all() : { results: [] };
     payload = { org: pubOrg, team: (r.results || []).map(m => { const d = memberOut(m); return { key: d.key, name: d.name, title: d.title, dept: d.dept, photo: d.photo }; }).filter(m => m.name), link: pubOrg.link };
     countView(env, 'o:' + o.id, new URL(req.url).searchParams.get('s') === 'qr', ctx);
   }
   let html = await appShell(req, env);
   const inj = '<script>window.NB_ORG=' + JSON.stringify(payload).replace(/</g, '\\u003c') + ';</script>';
   html = html.replace('<script>window.NUBTHAH_API', inj + '<script>window.NUBTHAH_API');
+  if (op.demo && !html.includes('noindex')) html = html.replace('<head>', '<head><meta name="robots" content="noindex,nofollow">');
   return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 async function orgPv(env, ctx, org, key, col){
@@ -909,7 +910,7 @@ async function orgConnect(env, ctx, c, org, key){
   await env.DB.prepare('INSERT INTO contacts(id,uid,data,created,seen,org,mkey) VALUES(?,?,?,?,0,?,?)').bind(id, m.uid || ('m:' + o.id + ':' + m.mkey), JSON.stringify(c), now_(), o.id, m.mkey).run();
   let to = m.email, name = ''; try { name = JSON.parse(m.data || '{}').name || ''; } catch (e) {}
   if (m.uid) { const a = await env.DB.prepare('SELECT email FROM users WHERE id=?').bind(m.uid).first(); if (a) to = a.email; }
-  if (env.RESEND_API_KEY && to) ctx.waitUntil(fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+  if (env.RESEND_API_KEY && to && !/\.example$/i.test(to)) ctx.waitUntil(fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({ from: env.MAIL_FROM || 'نُبذة <no-reply@nubthah.com>', to: [to], subject: `${c.name} شاركك بياناته عبر نُبذة`, html: connectMail(name, c, 'nubthah.com/' + org + '/' + m.mkey), text: `${c.name} شاركك بياناته عبر صفحتك في نُبذة.` }) }).catch(() => {}));
   return id;
 }
@@ -954,6 +955,81 @@ async function grantOrg(env, orgId, seats, payId, subId){
   if (payId) await kvPut(env, 'pay:' + payId, 'org:' + orgId);
   return true;
 }
+
+/* ---------- شركات تجريبية: أسماء وأشخاص افتراضيين، عشان نشوف الشكل ---------- */
+function demoAv(kind, bg, skin){
+  let c = `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="c"><circle cx="32" cy="32" r="32"/></clipPath></defs><g clip-path="url(#c)"><rect width="64" height="64" fill="${bg}"/>`;
+  if (kind !== 'suit') {
+    const cloth = kind === 'shm' ? '#C8323C' : '#F4F2EE';
+    const pat = kind === 'shm' ? '<path d="M10 40L32 8 54 40M14 48L32 20 50 48" fill="none" stroke="#fff" stroke-width="1" stroke-dasharray="1.6 2.4" opacity=".55"/>' : '';
+    c += `<path d="M6 64c1-12 11-18 26-18s25 6 26 18z" fill="#FBFAF7"/><path d="M28 46l4 7 4-7z" fill="#E7E3DA"/><path d="M14 24c0-12 7-20 18-20s18 8 18 20l4 26c-6 4-11 5-15 5l-3-22H25l-3 22c-4 0-9-1-15-5z" fill="${cloth}"/>${pat}<rect x="27" y="36" width="10" height="9" fill="${skin}"/><ellipse cx="32" cy="30" rx="11" ry="12.5" fill="${skin}"/><path d="M22 30c1 9 5 13 10 13s9-4 10-13c-2 3-4 4-6 4h-8c-2 0-4-1-6-4z" fill="#2A211C"/><path d="M28 34.5c2-1 6-1 8 0" stroke="#2A211C" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="28" cy="27" r="1.3" fill="#2A211C"/><circle cx="36" cy="27" r="1.3" fill="#2A211C"/><path d="M25.5 24.2l4.4-.6M38.5 24.2l-4.4-.6" stroke="#2A211C" stroke-width="1.3" stroke-linecap="round"/><path d="M20 21c1-7 6-11 12-11s11 4 12 11c-3-1.6-7-2.4-12-2.4s-9 .8-12 2.4z" fill="${cloth}"/><path d="M19.5 15.5c3-2.4 7.5-3.4 12.5-3.4s9.5 1 12.5 3.4" stroke="#1B1530" stroke-width="2.6" fill="none"/><path d="M20 12.6c3-2.4 7.5-3.4 12-3.4s9 1 12 3.4" stroke="#1B1530" stroke-width="2.2" fill="none"/>`;
+  } else {
+    c += `<path d="M6 64c1-12 11-18 26-18s25 6 26 18z" fill="#2C3550"/><path d="M25 46l7 12 7-12z" fill="#F4F2EE"/><path d="M31 49h2l1 9h-4z" fill="#4B2AAE"/><rect x="27" y="35" width="10" height="11" fill="${skin}"/><ellipse cx="32" cy="28" rx="10" ry="12" fill="${skin}"/><path d="M22 24c0-8 5-12 10-12s10 4 10 12c-2-3-5-5-10-5s-8 2-10 5z" fill="#231A15"/><path d="M24 31c1 6 4 9 8 9s7-3 8-9c-2 2-4 3-8 3s-6-1-8-3z" fill="#231A15" opacity=".85"/><circle cx="28" cy="27" r="1.3" fill="#231A15"/><circle cx="36" cy="27" r="1.3" fill="#231A15"/><path d="M25.5 24.2l4.4-.6M38.5 24.2l-4.4-.6" stroke="#231A15" stroke-width="1.3" stroke-linecap="round"/>`;
+  }
+  return 'data:image/svg+xml;base64,' + btoa(c + '</g></svg>');
+}
+const demoLogo = svg => 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${svg}</svg>`);
+const DEMO_ORGS = [
+  { slug: 'rawasi', name: 'رواسي للمقاولات', domain: 'rawasi.example',
+    brand: { color: '#0F5B4E', color2: '#083B33', accent: '#F2C14E', tagline: 'نبني المستقبل منذ ٢٠٠٥', about: 'شركة مقاولات عامة تنفّذ مشاريع سكنية وتجارية وبنية تحتية في مناطق المملكة.', website: 'rawasi.example', phone: '011 000 0000', email: 'info@rawasi.example', address: 'الرياض، حي الملقا', banner: { t: 'زورونا في معرض البناء ٢٠٢٧', u: 'rawasi.example' },
+      logo: demoLogo('<rect x="6" y="6" width="88" height="88" rx="22" fill="#F2C14E"/><path d="M18 72L40 34l12 18 8-12 22 32z" fill="#083B33"/><circle cx="68" cy="30" r="7" fill="#083B33"/>') },
+    team: [['عبدالرحمن السبيعي', 'الرئيس التنفيذي', 'الإدارة', 'shm', '#E9F4EF', '#D9A47A'], ['تركي المطيري', 'مهندس مشاريع', 'المشاريع', 'ghu', '#E9F4EF', '#C68E62'], ['فهد القحطاني', 'مدير المبيعات', 'المبيعات', 'shm', '#FFF3D6', '#C68E62'], ['ماجد العنزي', 'خدمة العملاء', 'العملاء', 'suit', '#E9F4EF', '#E0B48C'], ['سعد الدوسري', 'مهندس موقع', 'المشاريع', 'ghu', '#FFF3D6', '#D9A47A'], ['نايف الشمري', 'مسؤول المشتريات', 'المشتريات', 'shm', '#E9F4EF', '#C68E62']] },
+  { slug: 'nakhla', name: 'نخلة للحلول التقنية', domain: 'nakhla.example',
+    brand: { color: '#4B2AAE', color2: '#2E1A75', accent: '#C9F06B', tagline: 'برمجيات تُصنع هنا', about: 'نبني تطبيقات ومنصات رقمية للشركات والجهات، من الفكرة إلى الإطلاق.', website: 'nakhla.example', phone: '012 000 0000', email: 'hello@nakhla.example', address: 'جدة، حي الشاطئ', banner: { t: 'نوظّف مطورين، قدّم الحين', u: 'nakhla.example/jobs' },
+      logo: demoLogo('<rect x="6" y="6" width="88" height="88" rx="22" fill="#C9F06B"/><path d="M50 84V46" stroke="#2E1A75" stroke-width="8" stroke-linecap="round"/><path d="M50 46c-6-14-20-18-30-14 12 0 22 6 30 14zM50 46c6-14 20-18 30-14-12 0-22 6-30 14zM50 46c-12-6-26-2-32 8 10-6 22-8 32-8zM50 46c12-6 26-2 32 8-10-6-22-8-32-8z" fill="#2E1A75"/>') },
+    team: [['خالد العتيبي', 'المؤسس والرئيس التنفيذي', '', 'shm', '#EEE8FB', '#D9A47A'], ['عمر الزهراني', 'مطوّر برمجيات أول', 'الهندسة', 'suit', '#EEE8FB', '#E0B48C'], ['يوسف الغامدي', 'مصمم منتجات', 'التصميم', 'ghu', '#F1F9DE', '#C68E62'], ['بندر الحربي', 'مدير المنتجات', 'المنتجات', 'shm', '#EEE8FB', '#C68E62'], ['سلمان العمري', 'مهندس بيانات', 'الهندسة', 'suit', '#F1F9DE', '#D9A47A']] },
+  { slug: 'masar', name: 'مسار للاستشارات المالية', domain: 'masar.example',
+    brand: { color: '#1E2A44', color2: '#0E1626', accent: '#E8774A', tagline: 'قرارات مالية أوضح', about: 'مكتب استشارات مالية وضريبية يخدم المنشآت الصغيرة والمتوسطة.', website: 'masar.example', phone: '013 000 0000', email: 'contact@masar.example', address: 'الخبر، حي العليا', banner: { t: 'احجز استشارة مجانية', u: 'masar.example/book' },
+      logo: demoLogo('<rect x="6" y="6" width="88" height="88" rx="22" fill="#E8774A"/><path d="M22 74c14-4 18-22 28-30s18-8 28-20" stroke="#0E1626" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M64 22h16v16" stroke="#0E1626" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>') },
+    team: [['عبدالله المالكي', 'مستشار مالي أول', 'الاستشارات', 'shm', '#EDEFF4', '#C68E62'], ['فيصل الشهري', 'مدير علاقات العملاء', 'العملاء', 'ghu', '#FCE9E1', '#D9A47A'], ['راكان البقمي', 'محلل مالي', 'التحليل', 'suit', '#EDEFF4', '#E0B48C'], ['حمد السهلي', 'مستشار ضريبي', 'الضرائب', 'shm', '#FCE9E1', '#D9A47A'], ['زياد الرشيدي', 'محاسب', 'المحاسبة', 'ghu', '#EDEFF4', '#C68E62']] }
+];
+const DEMO_KEYS = ['abdulrahman', 'turki', 'fahad', 'majed', 'saad', 'naif', 'khalid', 'omar', 'yousef', 'bandar', 'salman', 'abdullah', 'faisal', 'rakan', 'hamad', 'ziyad'];
+const DEMO_VISITORS = [['سلطان الحربي', 'مدير مشتريات', 'شركة الأفق'], ['ناصر القرني', 'مهندس معماري', ''], ['إبراهيم الجهني', 'رائد أعمال', 'متجر بيان'], ['مشعل العصيمي', 'مدير موارد بشرية', 'مجموعة الوفاق']];
+async function demoSeed(env, u){
+  await demoClear(env);
+  const t = now_(), day = 864e5; let ki = 0; const made = [];
+  const inOrg = await myOrg(env, u);
+  for (let oi = 0; oi < DEMO_ORGS.length; oi++) {
+    const d = DEMO_ORGS[oi], id = 'o_demo_' + (oi + 1);
+    let slug = d.slug; if (!(await slugFree(env, slug))) slug = d.slug + '-demo'; if (!(await slugFree(env, slug))) continue;
+    await env.DB.prepare('INSERT INTO orgs(id,slug,name,owner,brand,seats,trial_until,paid_until,code,domain,auto_join,created) VALUES(?,?,?,?,?,?,?,?,?,?,0,?)')
+      .bind(id, slug, d.name, u.id, JSON.stringify(orgBrand(d.brand)), 25, t + 14 * day, t + 365 * day, 'demo' + (oi + 1) + b64u(crypto.getRandomValues(new Uint8Array(4))).replace(/[^A-Za-z0-9]/g, 'x'), d.domain, t - (40 - oi * 7) * day).run();
+    for (let mi = 0; mi < d.team.length; mi++) {
+      const [name, title, dept, kind, bg, skin] = d.team[mi], key = DEMO_KEYS[ki++];
+      const data = JSON.stringify(memberData({ name, title, dept, phone: '05' + (oi + 3) + ' 000 00' + String(10 + mi), photo: '' }));
+      const photoData = JSON.stringify({ ...JSON.parse(data), photo: demoAv(kind, bg, skin) });
+      await env.DB.prepare("INSERT INTO org_members(org,mkey,uid,email,role,status,data,created,joined) VALUES(?,?,NULL,?,?, 'active',?,?,?)")
+        .bind(id, key, key + '@' + d.domain, mi === 0 ? 'admin' : 'member', photoData, t - 30 * day, t - 30 * day).run();
+      // إحصائيات تجريبية لآخر ٣٠ يوم
+      for (let k = 0; k < 30; k += 1 + ((mi + k) % 3)) {
+        const dd = new Date(t - k * day).toISOString().slice(0, 10), v = 1 + ((mi * 7 + k * 3 + oi) % 9);
+        await env.DB.prepare('INSERT INTO views(uid,day,views,scans,saves,clicks) VALUES(?,?,?,?,?,?) ON CONFLICT(uid,day) DO NOTHING').bind('m:' + id + ':' + key, dd, v, Math.floor(v / 2), Math.floor(v / 3), Math.floor(v / 4)).run();
+      }
+      if (mi < 3) { const [vn, vt, vc] = DEMO_VISITORS[(oi + mi) % DEMO_VISITORS.length];
+        await env.DB.prepare('INSERT INTO contacts(id,uid,data,created,seen,org,mkey) VALUES(?,?,?,?,1,?,?)').bind(crypto.randomUUID(), 'm:' + id + ':' + key, JSON.stringify({ name: vn, title: vt, company: vc, phone: '050 000 00' + (20 + mi), email: '', note: 'تشرفنا بمقابلتك في المعرض' }), t - (mi + 1) * 2 * day, id, key).run(); }
+    }
+    // ريان مالك أول شركة عشان يشوف لوحة الشركة من الداخل
+    if (oi === 0 && !inOrg) await env.DB.prepare("INSERT INTO org_members(org,mkey,uid,email,role,status,data,created,joined) VALUES(?,?,?,?,'owner','active',?,?,?)")
+      .bind(id, await freeMKey(env, id, mKey(u.username || u.email)), u.id, u.email, JSON.stringify(memberData({ name: u.name, title: 'مدير الحساب' })), t, t).run();
+    made.push(slug);
+  }
+  return made;
+}
+async function demoClear(env){
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM org_members WHERE org LIKE 'o_demo_%'"),
+    env.DB.prepare("DELETE FROM contacts WHERE org LIKE 'o_demo_%'"),
+    env.DB.prepare("DELETE FROM views WHERE uid LIKE 'm:o_demo_%' OR uid LIKE 'o:o_demo_%'"),
+    env.DB.prepare("DELETE FROM orgs WHERE id LIKE 'o_demo_%'")]);
+}
+async function adminDemo(req, env){
+  const u = await sessionUser(req, env); if (!isAdmin(env, u)) return json({ error: 'forbidden' }, 403);
+  await ensureSchema(env);
+  const b = await req.json().catch(() => ({}));
+  if (b.action === 'clear') { await demoClear(env); return json({ ok: true, cleared: true }); }
+  return json({ ok: true, made: await demoSeed(env, u) });
+}
+
 /* لوحة ريان: الشركات، وتعديل المقاعد والمدة يدويًا */
 async function adminOrgs(req, env){
   const u = await sessionUser(req, env); if (!isAdmin(env, u)) return json({ error: 'forbidden' }, 403);
@@ -966,7 +1042,7 @@ async function adminOrgs(req, env){
     await env.DB.prepare('UPDATE orgs SET seats=?, paid_until=? WHERE id=?').bind(seats, until, o.id).run();
   }
   const r = await env.DB.prepare("SELECT o.*, (SELECT COUNT(*) FROM org_members m WHERE m.org=o.id AND m.status IN ('active','invited')) used, (SELECT email FROM users WHERE id=o.owner) owner_email FROM orgs o ORDER BY created DESC LIMIT 200").all();
-  return json({ items: (r.results || []).map(o => ({ id: o.id, slug: o.slug, name: o.name, owner: o.owner_email, seats: o.seats, used: o.used, state: orgState(o), trial_until: o.trial_until, paid_until: o.paid_until, created: o.created })) });
+  return json({ items: (r.results || []).map(o => ({ id: o.id, demo: String(o.id).startsWith('o_demo_'), slug: o.slug, name: o.name, owner: o.owner_email, seats: o.seats, used: o.used, state: orgState(o), trial_until: o.trial_until, paid_until: o.paid_until, created: o.created })) });
 }
 
 /* ---------- الدفع: StreamPay (منظمة نُبذة المستقلة) ---------- */
@@ -1200,6 +1276,7 @@ async function route(req, env, ctx){
         if (p === '/api/org/join' && m === 'GET') return await orgJoinInfo(req, env);
         if (p === '/api/org/contacts' && m === 'GET') return await orgContacts(req, env);
         if (p === '/api/admin/orgs') return await adminOrgs(req, env);
+        if (p === '/api/admin/demo' && m === 'POST') return await adminDemo(req, env);
         if (p === '/api/org/create' && m === 'POST') return await orgCreate(req, env);
         if (p === '/api/org/update' && m === 'POST') return await orgUpdate(req, env);
         if (p === '/api/org/invite' && m === 'POST') return await orgInvite(req, env, ctx);
