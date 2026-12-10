@@ -1,0 +1,29 @@
+{
+  "name": "بطاقتي على نُبذة",
+  "short_name": "بطاقتي",
+  "description": "باركود بطاقتك الإلكترونية بضغطة وحدة",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/v2#qr",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#4B2AAE",
+  "theme_color": "#4B2AAE",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
