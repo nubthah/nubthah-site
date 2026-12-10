@@ -2366,6 +2366,7 @@ html.dark .shw-v.v2.jmv{background:#221A45}
 @media(max-width:480px){.oy-dev{gap:14px}.oy-phone.rph{transform:scale(.86);transform-origin:center}.rwatch{transform:scale(.8)}}
 .rw-lg{filter:brightness(0) invert(1)}
 footer.pv-foot small{color:var(--muted)!important;opacity:1!important}
+html:not(.hasg) .accbtn svg[viewBox="0 0 48 48"]{display:none}
 
 
 /* ===== dark mode (generated) ===== */
@@ -6413,7 +6414,7 @@ async function loadServerCV(){
 }
 async function initAuth(){
   if(PUB||!window.NUBTHAH_API||window.claude){AUTH.loaded=true;return}
-  try{const c=await API('/auth/config').then(r=>r.json());AUTH.google=!!c.google;AUTH.email=!!c.email;if(c.googleClientId)window.NUBTHAH_GOOGLE_CLIENT_ID=c.googleClientId}catch(e){}
+  try{const c=await API('/auth/config').then(r=>r.json());AUTH.google=!!c.google;document.documentElement.classList.toggle('hasg',AUTH.google);AUTH.email=!!c.email;if(c.googleClientId)window.NUBTHAH_GOOGLE_CLIENT_ID=c.googleClientId}catch(e){}
   if(authOn()){
     try{const m=await API('/me').then(r=>r.json());if(m.user){setUser(m.user);await loadServerCV()}else if(user)setUser(null)}catch(e){}
   }
