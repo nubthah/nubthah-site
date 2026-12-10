@@ -4,7 +4,7 @@
   "description": "باركود بطاقتك الإلكترونية بضغطة وحدة",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/v2#qr",
+  "start_url": "/#qr",
   "scope": "/",
   "display": "standalone",
   "background_color": "#4B2AAE",
