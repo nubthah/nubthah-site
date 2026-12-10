@@ -152,7 +152,7 @@ function ensureSchema(env){
   return schemaReady;
 }
 // رقم نسخة الجداول: إذا تطابق نتخطى إنشاء الجداول (أسرع بكثير عند تشغيل السيرفر)، ولو أضفنا جدول أو عمود نزيد الرقم
-const SCHEMA_V = '10';
+const SCHEMA_V = '11';
 function migrate(env){
   return env.DB.batch([
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, email TEXT UNIQUE, name TEXT, picture TEXT, via TEXT, plan TEXT DEFAULT 'free', ai_used INTEGER DEFAULT 0, created INTEGER)`),
@@ -177,7 +177,8 @@ function migrate(env){
       'CREATE UNIQUE INDEX IF NOT EXISTS org_members_email ON org_members(org, email)', 'CREATE INDEX IF NOT EXISTS org_members_uid ON org_members(uid)', 'CREATE INDEX IF NOT EXISTS org_members_em ON org_members(email)',
       'ALTER TABLE contacts ADD COLUMN org TEXT', 'ALTER TABLE contacts ADD COLUMN mkey TEXT', 'CREATE INDEX IF NOT EXISTS contacts_org ON contacts(org, created)',
       'ALTER TABLE orders ADD COLUMN org TEXT', 'ALTER TABLE orders ADD COLUMN seats INTEGER',
-      'ALTER TABLE views ADD COLUMN pdfs INTEGER DEFAULT 0', 'ALTER TABLE views ADD COLUMN saves INTEGER DEFAULT 0', 'ALTER TABLE views ADD COLUMN clicks INTEGER DEFAULT 0'])
+      'ALTER TABLE views ADD COLUMN pdfs INTEGER DEFAULT 0', 'ALTER TABLE views ADD COLUMN saves INTEGER DEFAULT 0', 'ALTER TABLE views ADD COLUMN clicks INTEGER DEFAULT 0',
+      'CREATE TABLE IF NOT EXISTS pv_kv(uid TEXT, day TEXT, k TEXT, n INTEGER DEFAULT 0, PRIMARY KEY(uid, day, k))'])
       await env.DB.prepare(q).run().catch(() => {});
     await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_username ON users(username)').run().catch(() => {});
     await env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS users_pub ON users(pub)').run().catch(() => {});
@@ -392,6 +393,10 @@ function countView(env, uid, scan, ctx){
   const day = new Date().toISOString().slice(0, 10);
   ctx.waitUntil(env.DB.prepare('INSERT INTO views(uid,day,views,scans) VALUES(?,?,1,?) ON CONFLICT(uid,day) DO UPDATE SET views=views+1, scans=scans+excluded.scans').bind(uid, day, scan ? 1 : 0).run().catch(() => {}));
 }
+function pvKv(env, ctx, uid, k){
+  const day = new Date().toISOString().slice(0, 10);
+  ctx.waitUntil(env.DB.prepare('INSERT INTO pv_kv(uid,day,k,n) VALUES(?,?,?,1) ON CONFLICT(uid,day,k) DO UPDATE SET n=n+1').bind(uid, day, k).run().catch(() => {}));
+}
 async function stats(req, env){
   const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
   const since = new Date(Date.now() - 29 * 864e5).toISOString().slice(0, 10);
@@ -399,8 +404,35 @@ async function stats(req, env){
   const r = await env.DB.prepare('SELECT day,views,scans,pdfs,saves,clicks FROM views WHERE uid=? AND day>=? ORDER BY day').bind(u.id, since).all();
   const rows = r.results || [], tot = rows.reduce((a, x) => ({ views: a.views + (x.views || 0), scans: a.scans + (x.scans || 0), pdfs: a.pdfs + (x.pdfs || 0), saves: a.saves + (x.saves || 0), clicks: a.clicks + (x.clicks || 0) }), { views: 0, scans: 0, pdfs: 0, saves: 0, clicks: 0 });
   const inbox = await env.DB.prepare('SELECT COUNT(*) n, SUM(seen=0) unseen FROM contacts WHERE uid=?').bind(u.id).first().catch(() => null);
-  return json({ days: rows, ...tot, contacts: (inbox && inbox.n) || 0, unseen: (inbox && inbox.unseen) || 0, pro: isPro(u) });
+  const kv = await env.DB.prepare('SELECT k, SUM(n) n FROM pv_kv WHERE uid=? AND day>=? GROUP BY k ORDER BY n DESC LIMIT 60').bind(u.id, since).all().catch(() => ({ results: [] }));
+  const by = { src: {}, clk: {} };
+  for (const x of kv.results || []) { const [t, k] = String(x.k).split(':'); if (t === 's') by.src[k] = x.n; else if (t === 'c') by.clk[k] = x.n; }
+  return json({ days: rows, ...tot, by, contacts: (inbox && inbox.n) || 0, unseen: (inbox && inbox.unseen) || 0, pro: isPro(u) });
 }
+/* إعدادات البطاقة الإلكترونية: كل قيمة لها شكل محدد (روابط، صور، صوت) ومفاتيح تشغيل وإيقاف */
+const CARD_ON = { wa: 1, save: 1, ft: 1, cv: 1, vf: 1, ad: 0, en: 0, bk: 0, py: 0, vc: 0, gl: 0, sv: 0, ev: 0, fu: 1 };
+function cardClean(c, txt, S_, IMG){
+  c = c && typeof c === 'object' ? c : {};
+  const ob = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const ft = ob(c.feat), o = ob(c.on), en = ob(c.en), ev = ob(c.ev), py = ob(c.pay);
+  const im = (v, n) => typeof v === 'string' && IMG.test(v) && v.length < n ? v : '';
+  const AUD = /^data:audio\/(webm|mp4|mpeg|ogg|aac|x-m4a|wav)(;codecs=[\w.]+)?;base64,[A-Za-z0-9+/=]+$/;
+  const url = v => { v = txt(v).trim().slice(0, 300); return /^(https?:\/\/)?[^\s<>"'`]+\.[^\s<>"'`]+$/i.test(v) ? v : ''; };
+  const on = {}; for (const k in CARD_ON) on[k] = typeof o[k] === 'boolean' ? o[k] : !!CARD_ON[k];
+  if (c.wa === false && typeof o.wa !== 'boolean') on.wa = false;
+  return {
+    layout: S_(c.layout, /^(cover|bold|dark)$/, 'cover'), color: S_(c.color, /^#[0-9a-f]{6}$/i, ''), cc: S_(c.cc, /^#[0-9a-f]{6}$/i, ''), wa: on.wa, on,
+    feat: { t: txt(ft.t).slice(0, 60), d: txt(ft.d).slice(0, 120), u: txt(ft.u).slice(0, 300) },
+    logo: im(c.logo, 220000), cover: im(c.cover, 400000),
+    book: url(c.book), pay: { t: txt(py.t).slice(0, 40), u: url(py.u) },
+    voice: typeof c.voice === 'string' && AUD.test(c.voice) && c.voice.length < 260000 ? c.voice : '',
+    gal: (Array.isArray(c.gal) ? c.gal : []).map(v => im(v, 110000)).filter(Boolean).slice(0, 6),
+    en: { name: txt(en.name).slice(0, 80), title: txt(en.title).slice(0, 80), org: txt(en.org).slice(0, 80), bio: txt(en.bio).slice(0, 600) },
+    ev: { t: txt(ev.t).slice(0, 60), end: S_(ev.end, /^\d{4}-\d{2}-\d{2}$/, '') },
+    srcs: (Array.isArray(c.srcs) ? c.srcs : []).filter(x => x && typeof x === 'object').map(x => ({ id: S_(x.id, /^[a-z0-9-]{1,20}$/, ''), t: txt(x.t).slice(0, 40) })).filter(x => x.id).slice(0, 12)
+  };
+}
+
 /* تنظيف بيانات الصفحة العامة: أي قيمة تدخل في ستايل أو رابط أو صورة لازم تكون من الشكل المتوقع، عشان ما أحد يحقن كود في صفحته ويضر زوّارها */
 function cleanPubData(d, docs){
   const S_=(v,re,def='')=>typeof v==='string'&&re.test(v)?v:def, txt=v=>v==null?'':String(v).slice(0,4000);
@@ -419,7 +451,8 @@ function cleanPubData(d, docs){
     extra:(Array.isArray(d.extra)?d.extra:[]).filter(e=>e&&typeof e==='object').map(e=>({k:txt(e.k).slice(0,60),v:txt(e.v).slice(0,300)})),secs,
     tpl:S_(d.tpl,/^(ats|modern|aca|eu)$/,'modern'),color:S_(d.color,/^#[0-9a-f]{3,8}$/i,'#6b3fd4'),dir:S_(d.dir,/^(rtl|ltr)$/,'rtl'),card:S_(d.card,/^[a-z0-9]{1,16}$/,'noir'),font:S_(d.font,/^[a-z0-9]{0,16}$/),
     pg:(()=>{const g=d.pg&&typeof d.pg==='object'?d.pg:{};return {mode:S_(g.mode,/^(job|biz)$/,'job'),bio:txt(g.bio).slice(0,600),cta:txt(g.cta).slice(0,40),connect:g.connect!==false,
-      services:(Array.isArray(g.services)?g.services:[]).filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({t:txt(x.t).slice(0,80),d:txt(x.d).slice(0,300),p:txt(x.p).slice(0,40)}))}})(),
+      services:(Array.isArray(g.services)?g.services:[]).filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({t:txt(x.t).slice(0,80),d:txt(x.d).slice(0,300),p:txt(x.p).slice(0,40)})),
+      card:cardClean(g.card,txt,S_,IMG)}})(),
     fmt:{font:S_(f.font,/^[a-z0-9]{0,16}$/),k:num(f.k,.6,1.6,1),g:num(f.g,.6,1.6,1),head:S_(f.head,/^[a-z0-9]{0,16}$/),bul:S_(f.bul,/^[^'"\;<>{}()]{0,2}$/),photo:f.photo!==false}};
   const dc=(Array.isArray(docs)?docs:[]).filter(x=>x&&typeof x==='object').slice(0,60).map(x=>{const o={};for(const k of ['id','name','type','issuer','expiry','until','no'])if(x[k]!=null)o[k]=txt(x[k]).slice(0,200);
     if(x.file&&typeof x.file==='object'&&S_(x.file.data,FILE)&&/^(image\/(png|jpe?g|webp|gif)|application\/pdf)$/.test(String(x.file.mime)))o.file={name:txt(x.file.name).slice(0,120),mime:String(x.file.mime),data:x.file.data};
@@ -435,8 +468,10 @@ async function publicPage(req, env, ctx, key, byUsername){
     if (cv && cv.data) {
       const d = JSON.parse(cv.data);
       let docs = []; try { docs = JSON.parse(cv.docs || '[]'); } catch (e) {}
-      payload = { ...cleanPubData(d, docs), link: 'https://nubthah.com/' + (u.username ? u.username : 'cv/' + u.pub), key: u.username || u.pub, pro: isPro(u) };
-      countView(env, u.id, new URL(req.url).searchParams.get('s') === 'qr', ctx);
+      payload = { ...cleanPubData(d, docs), link: 'https://nubthah.com/' + (u.username ? u.username : 'cv/' + u.pub), key: u.username || u.pub, pro: isPro(u), verified: true };
+      const src = String(new URL(req.url).searchParams.get('s') || '').toLowerCase();
+      countView(env, u.id, !!src, ctx);
+      if (/^[a-z0-9-]{1,20}$/.test(src) && src !== 'qr') pvKv(env, ctx, u.id, 's:' + src);
     }
   }
   const page = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
@@ -486,7 +521,7 @@ function connectMail(owner, c, link){
 async function connectPost(req, env, ctx, ip){
   if (limited(ip, 'connect', 12)) return json({ error: 'rate_limited' }, 429);
   const b = await req.json().catch(() => ({}));
-  const c = { name: clip(b.name, 80), title: clip(b.title, 80), company: clip(b.company, 80), phone: clip(b.phone, 30), email: clip(b.email, 120).toLowerCase(), note: clip(b.note, 500) };
+  const c = { name: clip(b.name, 80), title: clip(b.title, 80), company: clip(b.company, 80), phone: clip(b.phone, 30), email: clip(b.email, 120).toLowerCase(), note: clip(b.note, 500), ev: clip(b.ev, 60), src: /^[a-z0-9-]{1,20}$/.test(String(b.s || '')) ? String(b.s) : '' };
   if (!c.name || (!c.phone && !c.email)) return json({ error: 'missing' }, 400);
   if (c.email && !EMAIL_RE.test(c.email)) return json({ error: 'bad_email' }, 400);
   if (b.hp) return json({ ok: true });
@@ -510,6 +545,17 @@ async function connectGet(req, env){
   await env.DB.prepare('UPDATE contacts SET seen=1 WHERE uid=? AND seen=0').bind(u.id).run().catch(() => {});
   return json({ items });
 }
+async function connectNote(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
+  const b = await req.json().catch(() => ({}));
+  const row = await env.DB.prepare('SELECT data FROM contacts WHERE uid=? AND id=?').bind(u.id, String(b.id || '').slice(0, 60)).first();
+  if (!row) return json({ error: 'not_found' }, 404);
+  let d = {}; try { d = JSON.parse(row.data); } catch (e) {}
+  if (b.mine != null) d.mine = clip(b.mine, 500);
+  if (b.done != null) d.done = b.done ? Date.now() : 0;
+  await env.DB.prepare('UPDATE contacts SET data=? WHERE uid=? AND id=?').bind(JSON.stringify(d), u.id, String(b.id).slice(0, 60)).run();
+  return json({ ok: true });
+}
 async function connectDel(req, env){
   const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
   const { id = '' } = await req.json().catch(() => ({}));
@@ -517,14 +563,27 @@ async function connectDel(req, env){
   return json({ ok: true });
 }
 const PV_COL = { pdf: 'pdfs', save: 'saves', click: 'clicks' };
+/* «بلّغني لما يتوفر»: نقيس الاهتمام بالمنتجات الجاية، ونحفظ إيميل المسجّل عشان نبلّغه */
+async function interest(req, env, ctx, ip){
+  if (limited(ip, 'interest', 20)) return json({ error: 'rate_limited' }, 429);
+  const { k = '' } = await req.json().catch(() => ({}));
+  if (!/^(badge|wallet)$/.test(String(k))) return json({ error: 'bad' }, 400);
+  await ensureSchema(env);
+  const u = await sessionUser(req, env).catch(() => null);
+  if (u) { const r = await env.DB.prepare('INSERT OR IGNORE INTO kv(k,v) VALUES(?,?)').bind('want_' + k + ':' + u.id, u.email).run().catch(() => null); if (!r || !r.meta || !r.meta.changes) return json({ ok: true, again: true }); }
+  bump(env, ctx, 'want_' + k);
+  return json({ ok: true });
+}
 async function pvEvent(req, env, ctx, ip){
-  const { to = '', e = '', org = '', m = '' } = await req.json().catch(() => ({}));
+  const { to = '', e = '', org = '', m = '', k = '' } = await req.json().catch(() => ({}));
   const col = PV_COL[e]; if (!col || limited(ip, 'pv', 300)) return json({ ok: false });
+  const kk = /^[a-z0-9]{1,12}$/.test(String(k)) ? String(k) : '';
   await ensureSchema(env);
   if (org && m) return json({ ok: await orgPv(env, ctx, org, m, col) });
   const u = await userByKey(env, to); if (!u) return json({ ok: false });
   const day = new Date().toISOString().slice(0, 10);
   ctx.waitUntil(env.DB.prepare(`INSERT INTO views(uid,day,views,scans,${col}) VALUES(?,?,0,0,1) ON CONFLICT(uid,day) DO UPDATE SET ${col}=COALESCE(${col},0)+1`).bind(u.id, day).run().catch(() => {}));
+  if (e === 'click' && kk) pvKv(env, ctx, u.id, 'c:' + kk);
   return json({ ok: true });
 }
 
@@ -639,6 +698,30 @@ async function remindLicenses(env){
   }
 }
 
+async function remindFollowUps(env){
+  if (!env.DB || !env.RESEND_API_KEY) return;
+  await ensureSchema(env);
+  const now = Date.now();
+  const r = await env.DB.prepare(`SELECT c.id,c.uid,c.data,u.email,u.name FROM contacts c JOIN users u ON u.id=c.uid LEFT JOIN cvs v ON v.uid=c.uid
+    WHERE c.org IS NULL AND c.created BETWEEN ? AND ? AND COALESCE(json_extract(v.data,'$.pg.card.on.fu'),1)!=0 LIMIT 500`).bind(now - 3 * 864e5, now - 2 * 864e5).all().catch(() => ({ results: [] }));
+  const byUser = {};
+  for (const x of r.results || []) { let d = {}; try { d = JSON.parse(x.data); } catch (e) {} if (d.done) continue; (byUser[x.uid] = byUser[x.uid] || { email: x.email, name: x.name, list: [] }).list.push({ id: x.id, ...d }); }
+  const e = s => String(s || '').replace(/[<>&"]/g, '');
+  for (const uid of Object.keys(byUser)) {
+    const o = byUser[uid], key = 'fu:' + new Date().toISOString().slice(0, 10);
+    if (await env.DB.prepare('SELECT 1 FROM rem_sent WHERE uid=? AND doc=? AND stage=0').bind(uid, key).first()) continue;
+    const rows = o.list.slice(0, 10).map(c => `<li style="margin:6px 0"><b>${e(c.name)}</b>${c.company ? ' · ' + e(c.company) : ''}${c.ev ? ' <span style="color:#756680">(' + e(c.ev) + ')</span>' : ''}</li>`).join('');
+    const html = `<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#f6f3fb;padding:28px"><div style="max-width:480px;margin:auto;background:#fff;border-radius:16px;padding:28px;border:1px solid #e6def3">
+      <div style="font-size:22px;font-weight:700;color:#4B2AAE;margin-bottom:6px">نُبذة</div><p style="color:#2A2038;font-size:15px">أهلًا ${e(o.name)}، قبل يومين شاركك هؤلاء بياناتهم. وقت مناسب تتابع معهم:</p>
+      <ul style="color:#2A2038;font-size:14px;padding-inline-start:18px">${rows}</ul>
+      <a href="https://nubthah.com/#home/inbox" style="display:inline-block;background:#4B2AAE;color:#fff;text-decoration:none;padding:10px 18px;border-radius:999px;font-size:14px">افتح صندوق التواصل</a>
+      <p style="color:#756680;font-size:12px;margin-top:16px">تقدر تقفل هذا التذكير من «شارك بطاقتك» في حسابك.</p></div></div>`;
+    const ok = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: 'Bearer ' + env.RESEND_API_KEY, 'content-type': 'application/json' },
+      body: JSON.stringify({ from: env.MAIL_FROM || 'نُبذة <no-reply@nubthah.com>', to: [o.email], subject: o.list.length > 1 ? `تابع مع ${o.list.length} أشخاص قابلتهم` : `تابع مع ${o.list[0].name}`, html }) }).then(x => x.ok).catch(() => false);
+    if (ok) await env.DB.prepare('INSERT OR IGNORE INTO rem_sent(uid,doc,stage,sent) VALUES(?,?,0,?)').bind(uid, key, now).run();
+  }
+}
+
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 async function googleAuth(req, env, ctx){
   if (!env.GOOGLE_CLIENT_ID || !env.DB) return json({ error: 'google_not_configured' }, 503);
@@ -662,7 +745,7 @@ const ORG_SEAT_PRICE = 19, ORG_TRIAL_DAYS = 14, ORG_MIN_SEATS = 3, ORG_MAX_SEATS
 const ORG_IMG = /^data:image\/(png|jpe?g|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 const now_ = () => Date.now();
-function orgBrand(b){
+function orgBrand(b, old){
   b = b && typeof b === 'object' ? b : {};
   const s = (v, n) => clip(v, n), img = (v, max) => typeof v === 'string' && ORG_IMG.test(v) && v.length <= max ? v : '';
   const url = v => { const t = s(v, 200).replace(/^https?:\/\//i, ''); return /^[\w.-]+\.[a-z]{2,}(\/[^\s"'<>]*)?$/i.test(t) ? t : ''; };
@@ -670,7 +753,17 @@ function orgBrand(b){
   return { logo: img(b.logo, 280000), color: HEX.test(b.color) ? b.color : '#4B2AAE', color2: HEX.test(b.color2) ? b.color2 : '#2E1A75', accent: HEX.test(b.accent) ? b.accent : '#C9F06B',
     tagline: s(b.tagline, 90), about: clip(String(b.about || '').replace(/\r/g, ''), 700).replace(/ {2,}/g, ' '), website: url(b.website), phone: s(b.phone, 30), email: EMAIL_RE.test(s(b.email, 120)) ? s(b.email, 120).toLowerCase() : '',
     address: s(b.address, 160), map: url(b.map), linkedin: url(b.linkedin), x: url(b.x),
-    banner: { t: s(sb.t, 90), u: url(sb.u) } };
+    banner: { t: s(sb.t, 90), u: url(sb.u) },
+    vbg: 'vbg' in b ? orgVbg(b.vbg) : orgVbg(old && old.vbg) };
+}
+/* قالب خلفية المقابلات الموحّد للفريق */
+function orgVbg(v){
+  if (!v || typeof v !== 'object') return null;
+  const S_ = (x, re, d) => typeof x === 'string' && re.test(x) ? x : d, sh = v.show && typeof v.show === 'object' ? v.show : {}, show = {};
+  for (const k of ['title', 'company', 'city', 'phone', 'email', 'link', 'logo', 'qr', 'qrlogo']) show[k] = sh[k] ? 1 : 0;
+  return { on: !!v.on, lock: !!v.lock, sc: S_(v.sc, /^[a-z]{1,10}$/, 'wave'), lib: S_(v.lib, /^[0-9a-f-]{8,40}$/, ''), col: S_(v.col, HEX, ''),
+    lay: S_(v.lay, /^(corner|band|panel)$/, 'corner'), side: S_(v.side, /^(r|l)$/, 'r'), extra: clip(v.extra, 60), label: clip(v.label, 40),
+    dim: v.dim !== false, blur: !!v.blur, show, photo: typeof v.photo === 'string' && ORG_IMG.test(v.photo) && v.photo.length <= 450000 ? v.photo : '' };
 }
 function memberData(d){
   d = d && typeof d === 'object' ? d : {};
@@ -748,12 +841,12 @@ async function orgUpdate(req, env){
   const u = await sessionUser(req, env); if (!u) return json({ error: 'unauthorized' }, 401);
   await ensureSchema(env);
   const x = await myOrg(env, u); if (!isOrgAdmin(x)) return json({ error: 'forbidden' }, 403);
-  const t = await req.text(); if (t.length > 700000) return json({ error: 'too_large' }, 413);
+  const t = await req.text(); if (t.length > 1200000) return json({ error: 'too_large' }, 413);
   let b; try { b = JSON.parse(t); } catch (e) { return json({ error: 'bad_json' }, 400); }
   const name = b.name != null ? clip(b.name, 80) : x.o.name;
   let slug = x.o.slug;
   if (b.slug != null && String(b.slug).toLowerCase() !== x.o.slug) { slug = String(b.slug).trim().toLowerCase(); if (!(await slugFree(env, slug, x.o.id))) return json({ error: 'slug' }, 409); }
-  const brand = b.brand ? JSON.stringify(orgBrand(b.brand)) : x.o.brand;
+  const brand = b.brand ? JSON.stringify(orgBrand(b.brand, (() => { try { return JSON.parse(x.o.brand || '{}'); } catch (e) { return {}; } })())) : x.o.brand;
   const dom = b.domain != null ? (String(b.domain).trim().toLowerCase().replace(/^@/, '').match(/^[a-z0-9.-]+\.[a-z]{2,}$/) || [''])[0] : x.o.domain;
   const aj = b.auto_join != null ? (b.auto_join ? 1 : 0) : x.o.auto_join;
   await env.DB.prepare('UPDATE orgs SET name=?, slug=?, brand=?, domain=?, auto_join=? WHERE id=?').bind(name || x.o.name, slug, brand, dom || '', aj, x.o.id).run();
@@ -1233,7 +1326,7 @@ async function payWebhook(req, env){
 }
 
 const SEC_HEADERS = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'strict-transport-security': 'max-age=31536000',
-  'permissions-policy': 'camera=(), microphone=(), geolocation=()', 'content-security-policy': "frame-ancestors 'self'" };
+  'permissions-policy': 'camera=(), microphone=(self), geolocation=()', 'content-security-policy': "frame-ancestors 'self'" };
 export default {
   async fetch(req, env, ctx){
     const res = await route(req, env, ctx);
@@ -1242,7 +1335,7 @@ export default {
     for (const [k, v] of Object.entries(SEC_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
     return out;
   },
-  async scheduled(event, env, ctx){ ctx.waitUntil(remindLicenses(env)); }
+  async scheduled(event, env, ctx){ ctx.waitUntil(remindLicenses(env)); ctx.waitUntil(remindFollowUps(env)); }
 };
 async function route(req, env, ctx){
     const url = new URL(req.url), p = url.pathname;
@@ -1259,7 +1352,9 @@ async function route(req, env, ctx){
         if (p === '/api/connect' && m === 'GET') return await connectGet(req, env);
         if (p === '/api/connect' && m === 'POST') return await connectPost(req, env, ctx, ip);
         if (p === '/api/connect/del' && m === 'POST') return await connectDel(req, env);
+        if (p === '/api/connect/note' && m === 'POST') return await connectNote(req, env);
         if (p === '/api/pv' && m === 'POST') return await pvEvent(req, env, ctx, ip);
+        if (p === '/api/interest' && m === 'POST') return await interest(req, env, ctx, ip);
         if (p === '/api/stats' && m === 'GET') return await stats(req, env);
         if (p === '/api/admin/stats' && m === 'GET') return await adminStats(req, env);
         if (p === '/api/tracker' && m === 'GET') return await trackerGet(req, env);
