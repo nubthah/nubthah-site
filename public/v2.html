@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head><meta name="robots" content="noindex,nofollow"><script>try{var t=localStorage.getItem("nubthah_theme");if(t==="dark"||(!t&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark")}catch(e){}</script><link rel="manifest" href="/app.webmanifest"><meta name="theme-color" content="#4B2AAE">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>نُبذة — سيرتك وبطاقتك بهوية تليق بطموحك</title>
 <meta name="description" content="نُبذة: صمّم سيرتك الذاتية المتوافقة مع ATS وبطاقة أعمالك في دقائق، بالعربي والإنجليزي.">
 <meta name="theme-color" content="#0D0C15">
@@ -2367,6 +2367,54 @@ html.dark .shw-v.v2.jmv{background:#221A45}
 .rw-lg{filter:brightness(0) invert(1)}
 footer.pv-foot small{color:var(--muted)!important;opacity:1!important}
 html:not(.hasg) .accbtn svg[viewBox="0 0 48 48"]{display:none}
+/* ===== إصلاحات الجوال (١١ ديسمبر) ===== */
+/* زر الدخول: شخص بدل Google */
+.accbtn svg[data-usr]{width:16px;height:16px}
+html.hasg .accbtn svg[data-usr]{display:none}
+html.dark .nav:not(.solid) .accbtn{border-color:rgba(255,255,255,.35)!important}
+/* الهيدر في الداكن: بدون شريط أسود بعرض الشاشة */
+html.dark body .nav.solid{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+/* النوافذ: ما تنقص من فوق وتتحرك في الآيفون */
+.modal{padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.modal.on{display:grid;align-items:center}
+.mbox{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;margin:auto}
+@media(max-width:520px){.mbox{padding:22px 18px 20px;border-radius:22px}.mbox h3{font-size:20px}.share .ok-badge{width:46px;height:46px;font-size:20px;margin-bottom:8px}}
+/* شريط أدوات المعاينة في الجوال: صفوف مرتبة بدل الكبسولة المحيوسة */
+@media(max-width:900px){
+ .toolbar{border-radius:20px!important;display:grid!important;grid-template-columns:minmax(0,1fr);gap:10px!important;padding:10px!important}
+ .toolbar .tpls{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin:0 -10px;padding:0 10px}
+ .toolbar .tpls::-webkit-scrollbar,.toolbar .swatches::-webkit-scrollbar{display:none}
+ .toolbar .tpls button{flex:none;white-space:nowrap}
+ .toolbar .swatches{overflow-x:auto;scrollbar-width:none;padding:3px 4px;gap:10px}
+ .toolbar .swatches button{flex:none;width:26px;height:26px}
+ .toolbar .sp{margin:0!important;display:flex;justify-content:space-between;gap:8px;flex-wrap:nowrap}
+ .toolbar .sp .fmtbtn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+ .toolbar .sp .lang{flex:none}
+}
+.pgchip svg{vertical-align:-3px}
+.fp-one b svg{vertical-align:-3px}
+.mpv-open .t-cd{display:none}.builder.cardm .mpv-open .t-cd{display:inline}.builder.cardm .mpv-open .t-cv{display:none}
+.pv-xp[dir=ltr]{text-align:left}.pv-xp[dir=ltr] li::before{right:auto;left:-7px}
+/* صفحة غير موجودة: مسافة فوق العنوان */
+.pv-card.pv-empty{padding-top:26px!important}
+/* رابط الصفحة في «رابطي»: ما ينكسر نص كلمة */
+.lnk .lnk-u{direction:ltr;unicode-bidi:isolate;word-break:break-all;font-size:16px;line-height:1.5}
+/* معاينة البطاقة الصغيرة (بطاقاتي في الشركة): الأزرار تحت بعض بدل ما تنقص */
+.dcphone.sm .dc-cta{grid-template-columns:1fr!important}
+.dcphone.sm .dc-cta>*{justify-content:center}
+/* الجوال: الحقول ١٦px عشان الآيفون ما يكبّر الصفحة لما تكتب */
+@media(max-width:900px){
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]),textarea,select{font-size:16px!important}
+ button.ib{min-width:32px;min-height:32px}
+}
+/* الداكن: خلفيات عروض الواجهة */
+html.dark .shw-v.v2.jmv{background:#221A45!important}
+html.dark .shw-v.v3{background:linear-gradient(160deg,#2A1E4F,#1C1438)!important}
+html.dark .oy-dev{background:radial-gradient(circle at 40% 30%,#2E2260,#1A1338 70%)!important}
+html.dark .wallet-btn{background:#000!important;border:1px solid #3a3150!important;color:#fff!important}
+@media(max-width:520px){.dpanel.lnk{flex-direction:column;align-items:stretch;text-align:center}.dpanel.lnk .lnk-qr{align-self:center}.dpanel.lnk .lnk-u{word-break:normal;overflow-wrap:anywhere}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body,a,button,input,select,textarea,label,summary,[role=button],[data-tab],[data-sw]{touch-action:manipulation}
 
 
 /* ===== dark mode (generated) ===== */
@@ -2742,7 +2790,7 @@ html.dark .claim span{color:#5E5775}
     </div>
     <div class="ats-out" id="atsOut"><div class="ats-empty"><div class="big"><i>ATS</i></div><h3 style="color:var(--ink);margin-bottom:6px">النتيجة تطلع هنا</h3><p>اختر سيرتك، والصق الوصف الوظيفي إذا عندك، واضغط "افحص الآن".</p></div></div>
   </div>
-  <nav class="mtabs" id="mtabs"><button class="mpv-open" data-v="pv"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>معاينة سيرتك</button></nav>
+  <nav class="mtabs" id="mtabs"><button class="mpv-open" data-v="pv"><svg class="i" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="t-cv">معاينة سيرتك</span><span class="t-cd">معاينة بطاقتك</span></button></nav>
   <div class="mpv-scrim" id="mpvScrim"></div>
   <input type="file" id="photoIn" accept="image/*" hidden>
   <input type="file" id="docIn" accept="image/*,application/pdf,.pdf" hidden>
@@ -4013,7 +4061,7 @@ const ar=n=>String(n)==='0'?'0':String(n).replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩
 function fitPrint(c){try{c.style.transform='none';const t=document.createElement('div');t.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden';
   const k=c.cloneNode(true);k.style.minHeight='0';k.querySelectorAll('.t-mod').forEach(x=>{x.style.minHeight='0';x.querySelectorAll('main,aside').forEach(y=>y.style.paddingBottom='10px')});
   t.appendChild(k);document.body.appendChild(t);const h=k.offsetHeight;t.remove();
-  const max=1085;if(h>max&&h<max*1.08){const z=+(max/h).toFixed(3);c.style.zoom=z;c.style.width=Math.floor(794/z)+'px'}}catch(e){}return c}
+  const max=1085;if(h>max&&(h<max*1.08||fmt().one)){const z=Math.max(.5,+(max/h).toFixed(3));c.style.zoom=z;c.style.width=Math.floor(794/z)+'px'}}catch(e){}return c}
 const TM=(e,bar)=>(bar?`<span class="aibar"><i></i></span>`:'')+`<span class="aitm" data-e="${e}"></span>`;
 setInterval(()=>{document.querySelectorAll('.aitm').forEach(el=>{const now=Date.now();if(!el.dataset.t0)el.dataset.t0=now;
   const s=Math.floor((now-el.dataset.t0)/1000),e=+el.dataset.e||15;
@@ -4241,7 +4289,7 @@ function pvMid(){
   return `${pj.length?`<section class="pv-sec"><h2>المشاريع <small>${ar(pj.length)}</small></h2><div class="pv-proj">${pj.slice(0,9).map((it,i)=>`<article class="pj${i===0&&pj.length>2?' big':''}">
      ${it.c?`<span class="pj-y">${esc(it.c)}</span>`:''}<b>${esc(it.a||'مشروع')}</b>${it.d?`<p>${esc(String(it.d).replace(/^[•\-\s]+/gm,'').slice(0,240))}</p>`:''}
      ${it.b?(/^(https?:\/\/)?[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+(\/\S*)?$/i.test(String(it.b).trim())?`<a href="https://${esc(String(it.b).trim().replace(/^https?:\/\//,''))}" target="_blank" rel="noopener" data-pvclick data-k="web"><img class="pj-fav" src="${dcFav(it.b)}" alt="" loading="lazy" onerror="this.style.display='none'"> ${esc(host(String(it.b).trim()))}</a>`:`<span class="pj-t">${esc(it.b)}</span>`):''}</article>`).join('')}</div></section>`:''}
-   ${xp.length?`<section class="pv-sec"><h2>الخبرات</h2><ol class="pv-xp">${xp.map(it=>`<li><b>${esc(it.a)}</b><span>${esc([it.b,it.c].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol></section>`:''}`}
+   ${xp.length?`<section class="pv-sec"><h2>الخبرات</h2><ol class="pv-xp"${S.dir==='ltr'?' dir="ltr"':''}>${xp.map(it=>`<li><b>${esc(it.a)}</b><span>${esc([it.b,it.c].filter(Boolean).join(' · '))}</span></li>`).join('')}</ol></section>`:''}`}
 function pvFoot(link){const pro=PUB?!!PUB.pro:isProU();
   return `<footer class="pv-foot"><p dir="ltr">${link}</p>${pro?'':`<a href="/" class="pv-cta">سوِّ صفحتك المهنية مجانًا</a><small>صُنعت بـ نُبذة · nubthah.com</small>`}</footer>`}
 function pvBind(){
@@ -5755,7 +5803,7 @@ function undoArrange(){if(!arrSnap)return;Object.assign(S,JSON.parse(arrSnap));a
 const GR={h:['المهارات التخصصية','Technical Skills'],t:['الأدوات والبرامج','Tools & Software'],s:['المهارات الشخصية','Soft Skills'],'':['أخرى','Other']};
 const VIEWS=[['chips','شرائح','<i class="vi-chips"><b></b><b></b><b></b></i>'],['dash','شرطة','<i class="vi-list">— ـــ<br>— ـــ</i>'],['dot','نقاط','<i class="vi-list">• ـــ<br>• ـــ</i>'],
   ['check','صح','<i class="vi-list">✓ ـــ<br>✓ ـــ</i>'],['line','سطر واحد','<i class="vi-list">ـــ · ـــ · ـــ</i>'],['bars','أشرطة مستوى','<i class="vi-bars"><b style="width:90%"></b><b style="width:65%"></b></i>'],['rating','تقييم بالنقاط','<i class="vi-list">ـــ ●●●○</i>'],['none','بدون رمز','<i class="vi-list">ـــ<br>ـــ</i>'],['custom','رمز حر','<i class="vi-list">★ ـــ<br>★ ـــ</i>']];
-const SYMS=['★','✦','◆','◇','■','▪','●','○','➤','▸','‣','➜','→','✔','☑','✧','♦','◉','–','+','»','#'];
+const SYMS=['★','✦','◆','◇','■','▪','●','○','➤','▸','‣','➜','→','✔\uFE0E','☑\uFE0E','✧','♦\uFE0E','◉','–','+','»','#'];
 const LV_VIEWS=['bars','rating'];
 function ensureMeta(s){if(!s.tags)return;s.lv=s.lv||[];s.gr=s.gr||[];while(s.lv.length<s.tags.length)s.lv.push(4);while(s.gr.length<s.tags.length)s.gr.push('');s.lv.length=s.tags.length;s.gr.length=s.tags.length;s.style=s.style||{}}
 function moveTag(s,from,to){ensureMeta(s);if(to<0||to>=s.tags.length||from===to)return;[s.tags,s.lv,s.gr].forEach(a=>a.splice(to,0,a.splice(from,1)[0]))}
@@ -5847,7 +5895,7 @@ const FONTS=[['plex','IBM Plex',"'IBM Plex Sans Arabic','DM Sans',sans-serif",''
 const DEF_FMT={font:'',k:1,g:1,head:'',bul:'',photo:true};
 const fontLoaded=new Set();
 function loadFont(id){const f=FONTS.find(x=>x[0]===id);if(!f||!f[3]||fontLoaded.has(id))return;fontLoaded.add(id);const l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family='+f[3]+'&display=swap';document.head.appendChild(l);document.fonts&&document.fonts.ready.then(()=>schedule())}
-function fmt(){S.fmt={...DEF_FMT,...(S.fmt||{})};return S.fmt}
+function fmt(){if(!S.fmt||typeof S.fmt!=='object')S.fmt={};for(const k in DEF_FMT)if(!(k in S.fmt))S.fmt[k]=DEF_FMT[k];return S.fmt}
 function cvVars(){const F=fmt(),f=FONTS.find(x=>x[0]===F.font);return `--ac:${S.color};--k:${F.k};--g:${F.g};--bul:'${F.bul==='▸'&&S.dir==='rtl'?'◂':(F.bul||'•')}'${f?`;--cvf:${f[2].replace(/"/g,"'")}`:''}`}
 function cvAttr(){const F=fmt();return `style="${cvVars()}"${F.head?` data-head="${F.head}"`:''}${F.font?' data-font':''}${F.bul?' data-bul':''}${F.photo?'':' data-nophoto'}`}
 function decoCV(el){const F=fmt();el.style.cssText=cvVars();el.toggleAttribute('data-font',!!F.font);el.toggleAttribute('data-bul',!!F.bul);el.toggleAttribute('data-nophoto',!F.photo);if(F.head)el.dataset.head=F.head;else delete el.dataset.head}
@@ -5857,21 +5905,23 @@ function cvNatH(k,g){const c=$('#cv').cloneNode(true);c.style.transform='none';c
   [c,...c.querySelectorAll('.t-mod')].forEach(x=>{if(x.classList.contains('t-mod')){x.style.minHeight='0';x.querySelectorAll('main,aside').forEach(y=>y.style.paddingBottom='10px')}});
   c.querySelectorAll('.demo-tag,.wm').forEach(x=>x.remove());
   const t=document.createElement('div');t.style.cssText='position:absolute;left:-9999px;top:0;visibility:hidden;width:794px';t.appendChild(c);document.body.appendChild(t);const h=c.offsetHeight;t.remove();return h}
-function cvPages(){try{const h=cvNatH();return h<=PAGE_H*PAGE_TOL?1:Math.ceil(h/PAGE_H)}catch(e){return 1}}
+function cvPages(){try{if(fmt().one)return 1;const h=cvNatH();return h<=PAGE_H*PAGE_TOL?1:Math.ceil(h/PAGE_H)}catch(e){return 1}}
 function onePage(){
-  const F=fmt();if(cvPages()===1){toast('سيرتك أصلًا صفحة وحدة ✓');return}
-  const steps=[[F.k,.85],[F.k,.7],[.96,.7],[.92,.7],[.88,.7]].filter(([k,g])=>k<=F.k&&g<=F.g);
-  for(const [k,g] of steps){if(cvNatH(k,g)<=PAGE_H*PAGE_TOL){const onlyG=k===F.k;F.k=k;F.g=g;drawFmt();schedule();toast(onlyG?'صارت صفحة وحدة ✓ — ضغطنا المسافات':'صارت صفحة وحدة ✓ — ضغطنا المسافات وصغّرنا الخط شوي',3500);return}}
-  toast('سيرتك أطول من صفحة وحدة بخط مقروء، فخليناها مثل ما هي — وتقدر تتحكم بالخط والمسافات بنفسك',4500);
+  const F=fmt();if(cvPages()===1){toast('سيرتك أصلًا صفحة وحدة');return}
+  const lim=PAGE_H*PAGE_TOL,k0=Math.min(F.k,1),gs=[.85,.7,.55,.45].filter(g=>g<=F.g),ks=[];
+  for(let k=k0;k>=.78-1e-9;k=Math.round((k-.02)*100)/100)ks.push(k);
+  for(const k of ks)for(const g of (gs.length?gs:[F.g])){if(cvNatH(k,g)<=lim){const onlyG=k===F.k;F.k=k;F.g=g;F.one=true;drawFmt();schedule();pgUpdate();toast(onlyG?'صارت صفحة وحدة: ضغطنا المسافات':'صارت صفحة وحدة: ضغطنا المسافات وصغّرنا الخط شوي',3500);return}}
+  F.k=.78;F.g=.45;F.one=true;drawFmt();schedule();pgUpdate();
+  toast('صارت صفحة وحدة: صغّرنا الخط والمسافات، وعند التنزيل نصغّر الصفحة كاملة عشان تدخل. تقدر ترجّعها من التنسيق',5000);
 }
 let pgT=0;function pgUpdate(){clearTimeout(pgT);pgT=setTimeout(()=>{const b=$('#pgChip');if(!b)return;if(S.mode!=='cv'||isBlankCV()){b.hidden=true;return}
-  const n=cvPages();b.hidden=false;b.className='fmtbtn pgchip '+(n===1?'ok':'over');b.innerHTML=n===1?'✓ صفحة وحدة':`📄 ${n===2?'صفحتين':ar(n)+' صفحات'}`;b.title='تبيها صفحة وحدة؟ اضغط';
-  const fo=$('#fpOne');if(fo){fo.classList.toggle('ok',n===1);fo.querySelector('small').textContent=n===1?'سيرتك الحين صفحة وحدة ✓':`سيرتك الحين ${n===2?'صفحتين':ar(n)+' صفحات'}`}},350)}
+  const n=cvPages();b.hidden=false;b.className='fmtbtn pgchip '+(n===1?'ok':'over');b.innerHTML=n===1?'✓ صفحة وحدة':`${ic('file',15)} ${n===2?'صفحتين':ar(n)+' صفحات'}`;b.title='تبيها صفحة وحدة؟ اضغط';
+  const fo=$('#fpOne');if(fo){fo.classList.toggle('ok',n===1);fo.querySelector('small').textContent=n===1?'سيرتك الحين صفحة وحدة':`سيرتك الحين ${n===2?'صفحتين':ar(n)+' صفحات'}`;const ob=$('#fpOneBtn');if(ob)ob.textContent=fmt().one?'رجّع الحجم الطبيعي':'خلّها صفحة وحدة'}},350)}
 function fmtHTML(){
   const F=fmt();const seg=(key,opts)=>`<div class="segs">${opts.map(([v,n])=>`<button data-fmt="${key}" data-val="${v}" class="${String(F[key])===String(v)?'on':''}">${n}</button>`).join('')}</div>`;
   const n=S.mode==='cv'?cvPages():1;
   return `<div class="fp-h"><b>${ic('palette',16)} تنسيق السيرة</b><button class="ib" id="fmtClose" aria-label="إغلاق">✕</button></div>
-   ${S.mode==='cv'?`<div class="fp-one${n===1?' ok':''}" id="fpOne"><div><b>📄 سيرة بصفحة وحدة</b><small>${n===1?'سيرتك الحين صفحة وحدة ✓':`سيرتك الحين ${n===2?'صفحتين':ar(n)+' صفحات'}`}</small></div><button class="btn btn-lime btn-sm" id="fpOneBtn">خلّها صفحة وحدة</button></div>`:''}
+   ${S.mode==='cv'?`<div class="fp-one${n===1?' ok':''}" id="fpOne"><div><b>${ic('file',16)} سيرة بصفحة وحدة</b><small>${n===1?'سيرتك الحين صفحة وحدة':`سيرتك الحين ${n===2?'صفحتين':ar(n)+' صفحات'}`}</small></div><button class="btn btn-lime btn-sm" id="fpOneBtn">${F.one?'رجّع الحجم الطبيعي':'خلّها صفحة وحدة'}</button></div>`:''}
    <div class="fp-sec"><span>الخط</span><div class="fonts">${FONTS.map(([id,n,fam])=>`<button data-fmt="font" data-val="${id==='plex'?'':id}" class="${(F.font||'plex')===id?'on':''}" style="font-family:${fam.replace(/"/g,"'")}">${n}<small>نُبذة عنك</small></button>`).join('')}</div></div>
    <div class="fp-sec"><span>حجم الخط</span>${seg('k',[[.92,'صغير'],[1,'متوسط'],[1.08,'كبير']])}</div>
    <div class="fp-sec"><span>المسافات</span>${seg('g',[[.7,'مضغوطة'],[1,'عادية'],[1.35,'واسعة']])}</div>
@@ -5887,7 +5937,7 @@ $('#fmtBtn').onclick=e=>{e.stopPropagation();const p=$('#fmtPanel');p.hidden=!p.
 $('#fmtPanel').addEventListener('click',e=>{
   if(e.target.closest('#fmtClose')){$('#fmtPanel').hidden=true;return}
   if(e.target.closest('#fmtReset')){S.fmt={...DEF_FMT};drawFmt();schedule();return}
-  if(e.target.closest('#fpOneBtn')){onePage();return}
+  if(e.target.closest('#fpOneBtn')){const F=fmt();if(F.one){F.one=false;F.k=1;F.g=1;drawFmt();schedule();pgUpdate();toast('رجّعنا الخط والمسافات لحجمها الطبيعي');return}onePage();return}
   const c=e.target.closest('[data-fmtc]');if(c){S.color=c.dataset.fmtc;drawFmt();schedule();return}
   const b=e.target.closest('[data-fmt]');if(!b)return;const F=fmt(),k=b.dataset.fmt;let v=b.dataset.val;
   if(k==='k'||k==='g')v=+v;F[k]=v;if(k==='font')loadFont(v);drawFmt();schedule();
@@ -6359,7 +6409,7 @@ function legacyAuthModal(next,why){
 }
 /* زر الحساب في الهيدر */
 function accHTML(){
-  if(!user)return `<button class="accbtn" data-login>${G_SVG}<span>تسجيل الدخول</span></button>`;
+  if(!user)return `<button class="accbtn" data-login>${G_SVG}${ic('user',16).replace('<svg','<svg data-usr')}<span>تسجيل الدخول</span></button>`;
   const ini=esc((user.name||user.email||'؟').trim()[0]);
   return `<button class="accbtn in" data-accmenu>${user.picture?`<img src="${esc(user.picture)}" alt="" referrerpolicy="no-referrer">`:`<i>${ini}</i>`}<span>${esc((user.name||'').split(' ')[0]||'حسابي')}</span></button>
    <div class="accmenu" hidden><div class="am-h"><b>${esc(user.name||'')}</b><small dir="ltr">${esc(user.email||'')}</small>${user.via==='google'?`<em>${G_SVG} عن طريق Google</em>`:''}</div>
@@ -6610,7 +6660,7 @@ function docStatus(d){const n=docDays(d);if(n===null)return['none','بدون ت�
 /* الرئيسية */
 function hubGroups(){const g=[
  ['tools','أدواتي',[['edit','سيرتي الذاتية','صمّم وعدّل ونزّل PDF','#build'],['card','بطاقة الأعمال','١٦ تصميم بباركود','#build-card'],['qr','صفحتي العامة','رابط يجمع سيرتك وبطاقتك','#profile'],['store','إعدادات صفحتي','وظيفة أو بزنس، نبذة وخدمات','#home/page'],['grid','قوالب حسب المهنة','ابدأ بشكل جاهز لمهنتك','#home/templates'],['target','فحص ATS','وش متحقق ووش ناقص','#build-ats'],['file','ارفع سيرتك القديمة','PDF أو Word وننقلها لك','^imp']]],
- ['grow','طوّر سيرتك',[['key','الكلمات المفتاحية','أهم الكلمات لتخصصك','!kw'],['cap','الدورات والشهادات','وش ترفع فيه قيمتك','!cr'],['edit','رتّب سيرتي','اكتب عن نفسك ونرتّبها','#home/arrange','ai'],['spark','نسخة لكل وظيفة','طابق سيرتك مع الإعلان','#home/tailor','pro'],['chat','تجهيز المقابلة','أسئلة متوقعة وإجاباتها','#home/interview','pro'],['globe','ترجمة السيرة','عربي ↔ إنجليزي','#home/translate','pro']]],
+ ['grow','طوّر سيرتك',[['key','الكلمات المفتاحية','أهم الكلمات لتخصصك','!kw'],['cap','الدورات والشهادات','وش ترفع فيه قيمتك','!cr'],['edit','رتّب سيرتي','اكتب عن نفسك ونرتّبها','#home/arrange','ai'],['spark','نسخة لكل وظيفة','طابق سيرتك مع الإعلان','#home/tailor','pro'],['chat','تجهيز المقابلة','أسئلة متوقعة وإجاباتها','#home/interview','pro'],['globe','ترجمة السيرة','عربي ↔︎ إنجليزي','#home/translate','pro']]],
  ['share','شارك نفسك',[['qr','شارك بطاقتك','الباركود، الرابط، NFC، المحفظة','#home/share'],['card','بادج المعارض','اطبعه وعلّقه في المعارض','#home/badge'],['chart','رابطي والإحصائيات','رابطك باسمك وزياراتك','#home/link'],['inbox','صندوق التواصل','اللي شاركوك بياناتهم','#home/inbox'],['sign','توقيع الإيميل','توقيع فيه رابط صفحتك','#home/sign'],['video','خلفية المقابلات','لمقابلات الفيديو','#home/bg']]],
  orgHub(),
  ['path','مساري المهني',[['list','تتبع التقديمات','كل وظيفة قدّمت عليها','#home/tracker','pro'],['id','الرخص والتذكيرات','ننبهك قبل الانتهاء','#home/licenses'],['crown','الاشتراك',isProU()?'أنت على Pro':'باقتك وخيارات Pro','#home/plan']]]];
@@ -7406,7 +7456,7 @@ refund:['سياسة الاسترجاع والإلغاء',`<p>نبي تكون ت�
 <h4>طريقة الاسترجاع</h4><p>المبلغ يرجع لنفس وسيلة الدفع اللي استخدمتها، ويوصلك عادةً خلال ٥ إلى ١٤ يوم عمل حسب البنك.</p>
 <h4>التواصل</h4><p>لأي طلب استرجاع أو إلغاء: <a href="mailto:help@nubthah.com">help@nubthah.com</a></p>`]};
 function openPage(k){const pg=PAGES[k];if(!pg)return;open(`<div class="legal"><h3>${pg[0]}</h3>${pg[1]}</div>`,'wide')}
-/* ---------- ROUTER: landing ↔ builder page ---------- */
+/* ---------- ROUTER: landing ↔︎ builder page ---------- */
 const site=$('#site'),builder=$('#builder');
 function setMode(m){$$('#modeTabs button').forEach(x=>x.classList.toggle('on',x.dataset.mode===m));
   builder.classList.toggle('ats',m==='ats');$('#atsView').hidden=m!=='ats';
@@ -7461,7 +7511,7 @@ $('#mpvScrim').onclick=()=>mpv(false);
 /* ---------- PRICING ---------- */
 const PLANS=[
  {n:'مجاني',d:'جرّب نُبذة وصمّم سيرتك الأولى',m:0,f:['سيرة ذاتية بقالبين أساسيين','تحميل PDF','بطاقة أعمال بباركود وتحميلها للطباعة','رابط باسمك nubthah.com/اسمك','صفحة عامة فيها سيرتك ومشاريعك وخدماتك','شارك بياناتك معي وصندوق التواصل','توقيع الإيميل وخلفية المقابلات','فحص ATS عام','عيّنة من الكلمات المفتاحية والدورات','٣ تجارب لترتيب السيرة بالذكاء'],no:['القوالب المميزة','الكلمات المفتاحية والدورات كاملة','مطابقة سيرتك مع إعلان الوظيفة','تجهيز المقابلة وترجمة السيرة','إحصائيات صفحتك','صفحة بدون «صُنعت بـ نُبذة»','تذكير الرخص وتتبع التقديمات'],cta:'ابدأ مجانًا'},
- {n:'Pro',d:'للباحث عن عمل بجدية',m:29,hot:1,f:['كل القوالب المميزة بدون علامة مائية','الكلمات المفتاحية والدورات والشهادات كاملة لتخصصك','ترتيب السيرة بالذكاء بلا حدود','نسخة مطابقة لكل وظيفة + فحص ATS مقابل الإعلان','تجهيز المقابلة بأسئلة متوقعة وإجابات','ترجمة السيرة عربي ↔ إنجليزي','إحصائيات صفحتك: الزيارات والمسح والتحميل','صفحتك بدون «صُنعت بـ نُبذة»','تذكير قبل انتهاء الرخص والشهادات','تتبع كل تقديماتك في مكان واحد','الميزات الجديدة توصلك أول'],cta:'اشترك في Pro'}
+ {n:'Pro',d:'للباحث عن عمل بجدية',m:29,hot:1,f:['كل القوالب المميزة بدون علامة مائية','الكلمات المفتاحية والدورات والشهادات كاملة لتخصصك','ترتيب السيرة بالذكاء بلا حدود','نسخة مطابقة لكل وظيفة + فحص ATS مقابل الإعلان','تجهيز المقابلة بأسئلة متوقعة وإجابات','ترجمة السيرة عربي ↔︎ إنجليزي','إحصائيات صفحتك: الزيارات والمسح والتحميل','صفحتك بدون «صُنعت بـ نُبذة»','تذكير قبل انتهاء الرخص والشهادات','تتبع كل تقديماتك في مكان واحد','الميزات الجديدة توصلك أول'],cta:'اشترك في Pro'}
 ];
 function drawPlans(){
   $('#plans').innerHTML=PLANS.map(p=>{
