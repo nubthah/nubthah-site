@@ -741,7 +741,7 @@ async function googleAuth(req, env, ctx){
 
 
 /* ---------- نُبذة للشركات: مساحة الشركة، الفريق، صفحات الموظفين ---------- */
-const ORG_SEAT_PRICE = 19, ORG_TRIAL_DAYS = 14, ORG_MIN_SEATS = 3, ORG_MAX_SEATS = 500;
+const ORG_SEAT_PRICE = 25, ORG_TRIAL_DAYS = 14, ORG_MIN_SEATS = 3, ORG_MAX_SEATS = 500;
 const ORG_IMG = /^data:image\/(png|jpe?g|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/;
 const HEX = /^#[0-9a-f]{6}$/i;
 const now_ = () => Date.now();
@@ -1010,7 +1010,7 @@ async function orgConnect(env, ctx, c, org, key){
 /* اشتراك الشركة: StreamPay برابط دفع (عدد المقاعد × سعر المقعد) */
 async function orgProduct(env){
   if (env.STREAM_PRODUCT_TEAM) return env.STREAM_PRODUCT_TEAM;
-  const ck = 'stream_team:' + (await sha(env.STREAM_API_KEY)).slice(0, 10);
+  const ck = 'stream_team:' + ORG_SEAT_PRICE + ':' + (await sha(env.STREAM_API_KEY)).slice(0, 10);
   const c = await kvGet(env, ck); if (c) return c;
   const r = await stream(env, '/api/v2/products?page=1&limit=100&active=true'); if (!r.ok) return null;
   const price = p => numOf(p.price) ?? numOf(p.amount) ?? numOf(p.unit_amount) ?? numOf((p.prices || [])[0]);
@@ -1140,7 +1140,7 @@ async function adminOrgs(req, env){
 
 /* ---------- الدفع: StreamPay (منظمة نُبذة المستقلة) ---------- */
 const STREAM = 'https://stream-app-service.streampay.sa';
-const PRO_PRICE = 29, PERIOD = 31 * 864e5;
+const PRO_PRICE = 39, PERIOD = 31 * 864e5;
 async function stream(env, path, opt = {}){
   if (!env.STREAM_API_KEY) throw new Error('no key');
   const r = await fetch(STREAM + path, { ...opt, headers: { 'x-api-key': env.STREAM_API_KEY, 'content-type': 'application/json', accept: 'application/json', ...(opt.headers || {}) } });
@@ -1163,13 +1163,13 @@ async function kvGet(env, k){ const r = await env.DB.prepare('SELECT v FROM kv W
 async function kvPut(env, k, v){ await env.DB.prepare('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, v).run(); }
 async function proProduct(env){
   if (env.STREAM_PRODUCT_PRO) return env.STREAM_PRODUCT_PRO;
-  const ck = 'stream_product:' + (await sha(env.STREAM_API_KEY)).slice(0, 10); // مفتاح التجربة غير المفتاح الفعلي
+  const ck = 'stream_product:' + PRO_PRICE + ':' + (await sha(env.STREAM_API_KEY)).slice(0, 10); // مفتاح التجربة غير المفتاح الفعلي
   const c = await kvGet(env, ck); if (c) return c;
   const r = await stream(env, '/api/v2/products?page=1&limit=100&active=true');
   if (!r.ok) throw new Error('products ' + r.status);
   const list = listOf(r.j).filter(p => p && p.id && p.is_active !== false && p.active !== false);
   const price = p => numOf(p.price) ?? numOf(p.amount) ?? numOf(p.unit_amount) ?? numOf((p.prices || [])[0]);
-  const hit = list.find(p => /pro/i.test(p.name || '') && price(p) === PRO_PRICE) || list.find(p => price(p) === PRO_PRICE) || list.find(p => /pro/i.test(p.name || ''));
+  const hit = list.find(p => /pro/i.test(p.name || '') && price(p) === PRO_PRICE) || list.find(p => price(p) === PRO_PRICE); // لازم السعر يطابق
   if (!hit) return null;
   await kvPut(env, ck, hit.id); return hit.id;
 }
