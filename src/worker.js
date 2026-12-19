@@ -1239,6 +1239,38 @@ async function payStart(req, env){
   await env.DB.prepare("INSERT INTO orders(id,uid,link,status,created) VALUES(?,?,?,'pending',?)").bind(id, u.id, r.d.id, Date.now()).run();
   return json({ url: r.d.url, order: id });
 }
+/* حذف الحساب: المستخدم يحذف حسابه بنفسه من «حسابي»، وينحذف كل شيء فورًا */
+async function accountDelete(req, env){
+  const u = await sessionUser(req, env); if (!u) return json({ error: 'login' }, 401);
+  await ensureSchema(env);
+  const b = await req.json().catch(() => ({}));
+  const own = await env.DB.prepare("SELECT o.id,o.name,o.sub_id,o.sub_status FROM org_members m JOIN orgs o ON o.id=m.org WHERE m.uid=? AND m.role='owner' AND m.status='active' AND o.id NOT LIKE 'o_demo_%'").bind(u.id).all().catch(() => ({ results: [] }));
+  const orgs = (own && own.results) || [];
+  const proSub = !!(u.sub_id && u.sub_status === 'active');
+  if (b.check) return json({ email: u.email, orgs: orgs.map(o => o.name), pro: proSub });
+  if (String(b.confirm || '').trim() !== 'احذف') return json({ error: 'اكتب «احذف» للتأكيد' }, 400);
+  // نوقف أي تجديد تلقائي قبل الحذف، عشان ما ينخصم منه شيء بعدين
+  const stop = async id => { try { const r = await stream(env, '/api/v2/subscriptions/' + encodeURIComponent(id) + '/cancel', { method: 'POST', body: '{}' }); if (!r.ok) console.error('del sub cancel', r.status, (r.t || '').slice(0, 200)); } catch (e) {} };
+  if (u.sub_id && env.STREAM_API_KEY && u.sub_status !== 'canceled') await stop(u.sub_id);
+  const q = [];
+  for (const o of orgs) {
+    if (o.sub_id && env.STREAM_API_KEY) await stop(o.sub_id);
+    q.push(env.DB.prepare('DELETE FROM contacts WHERE org=?').bind(o.id));
+    q.push(env.DB.prepare('DELETE FROM views WHERE uid LIKE ?').bind('m:' + o.id + ':%'));
+    q.push(env.DB.prepare('DELETE FROM org_members WHERE org=?').bind(o.id));
+    q.push(env.DB.prepare('DELETE FROM orgs WHERE id=?').bind(o.id));
+  }
+  // عضويته في شركات غيره: تنفك (صفحته بهوية الشركة تتحول لصفحة الشركة)، وما يرجع ينربط لو سجّل من جديد
+  q.push(env.DB.prepare("UPDATE org_members SET status='removed', uid=NULL, email='' WHERE uid=? OR email=?").bind(u.id, u.email));
+  for (const t of ['cvs', 'cv_hist', 'tracker', 'rem_sent', 'views', 'pv_kv']) q.push(env.DB.prepare('DELETE FROM ' + t + ' WHERE uid=?').bind(u.id));
+  q.push(env.DB.prepare('DELETE FROM contacts WHERE uid=? AND (org IS NULL OR org=\'\')').bind(u.id));
+  q.push(env.DB.prepare('DELETE FROM codes WHERE email=?').bind(u.email));
+  // سجلات الدفع نبقيها بدون ربط بالحساب (يلزمنا النظام نحتفظ بالفواتير)
+  q.push(env.DB.prepare("UPDATE orders SET uid='deleted' WHERE uid=?").bind(u.id));
+  q.push(env.DB.prepare('DELETE FROM users WHERE id=?').bind(u.id));
+  for (const st of q) { try { await st.run(); } catch (e) { console.error('del', String(e).slice(0, 200)); } }
+  return json({ ok: true }, 200, { 'set-cookie': 'nb_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0' });
+}
 async function payCheck(req, env){
   const u = await sessionUser(req, env); if (!u) return json({ error: 'login' }, 401);
   let b = {}; try { b = await req.json(); } catch (e) {}
@@ -1362,6 +1394,7 @@ async function route(req, env, ctx){
         if (p === '/api/tailor' && m === 'POST') return await aiTool(req, env, ip, 'tailor', ctx);
         if (p === '/api/interview' && m === 'POST') return await aiTool(req, env, ip, 'interview', ctx);
         if (p === '/api/translate' && m === 'POST') return await aiTool(req, env, ip, 'translate', ctx);
+        if (p === '/api/account/delete' && m === 'POST') return await accountDelete(req, env);
         if (p === '/api/pay/webhook' && m === 'POST') return await payWebhook(req, env);
         if (p === '/api/pay/start' && m === 'POST') return await payStart(req, env);
         if (p === '/api/pay/check' && m === 'POST') return await payCheck(req, env);
