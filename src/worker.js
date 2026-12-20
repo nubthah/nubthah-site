@@ -451,6 +451,7 @@ function cleanPubData(d, docs){
     extra:(Array.isArray(d.extra)?d.extra:[]).filter(e=>e&&typeof e==='object').map(e=>({k:txt(e.k).slice(0,60),v:txt(e.v).slice(0,300)})),secs,
     tpl:S_(d.tpl,/^(ats|modern|aca|eu)$/,'modern'),color:S_(d.color,/^#[0-9a-f]{3,8}$/i,'#6b3fd4'),dir:S_(d.dir,/^(rtl|ltr)$/,'rtl'),card:S_(d.card,/^[a-z0-9]{1,16}$/,'noir'),font:S_(d.font,/^[a-z0-9]{0,16}$/),
     pg:(()=>{const g=d.pg&&typeof d.pg==='object'?d.pg:{};return {mode:S_(g.mode,/^(job|biz)$/,'job'),bio:txt(g.bio).slice(0,600),cta:txt(g.cta).slice(0,40),connect:g.connect!==false,
+      ...(Array.isArray(g.order)?{order:g.order.filter(k=>/^(svc|proj|xp|edu|skills|cv|docs)$/.test(k)).slice(0,10)}:{}),lang:g.lang==='en'?'en':'ar',
       services:(Array.isArray(g.services)?g.services:[]).filter(x=>x&&typeof x==='object').slice(0,12).map(x=>({t:txt(x.t).slice(0,80),d:txt(x.d).slice(0,300),p:txt(x.p).slice(0,40)})),
       card:cardClean(g.card,txt,S_,IMG)}})(),
     fmt:{font:S_(f.font,/^[a-z0-9]{0,16}$/),k:num(f.k,.6,1.6,1),g:num(f.g,.6,1.6,1),head:S_(f.head,/^[a-z0-9]{0,16}$/),bul:S_(f.bul,/^[^'"\;<>{}()]{0,2}$/),photo:f.photo!==false}};
@@ -458,6 +459,12 @@ function cleanPubData(d, docs){
     if(x.file&&typeof x.file==='object'&&S_(x.file.data,FILE)&&/^(image\/(png|jpe?g|webp|gif)|application\/pdf)$/.test(String(x.file.mime)))o.file={name:txt(x.file.name).slice(0,120),mime:String(x.file.mime),data:x.file.data};
     if(o.until&&!/^\d{4}-\d{2}-\d{2}$/.test(o.until))delete o.until;return o});
   return {data:out,docs:dc};
+}
+/* صفحة لسه ما نشرها صاحبها (من الاستوديو) */
+async function draftPage(req, env){
+  const page = await env.ASSETS.fetch(new Request(new URL('/', req.url)));
+  const html = (await page.text()).replace('<script>window.NUBTHAH_API', '<script>window.NB_PUBLIC={"missing":true};</script><script>window.NUBTHAH_API');
+  return new Response(html, { status: 404, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
 }
 async function publicPage(req, env, ctx, key, byUsername){
   await ensureSchema(env);
@@ -467,6 +474,7 @@ async function publicPage(req, env, ctx, key, byUsername){
     const cv = await env.DB.prepare('SELECT data,docs FROM cvs WHERE uid=?').bind(u.id).first();
     if (cv && cv.data) {
       const d = JSON.parse(cv.data);
+      if (d && d.pg && d.pg.draft === true) return draftPage(req, env);
       let docs = []; try { docs = JSON.parse(cv.docs || '[]'); } catch (e) {}
       payload = { ...cleanPubData(d, docs), link: 'https://nubthah.com/' + (u.username ? u.username : 'cv/' + u.pub), key: u.username || u.pub, pro: isPro(u), verified: true };
       const src = String(new URL(req.url).searchParams.get('s') || '').toLowerCase();
